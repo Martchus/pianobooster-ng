@@ -33,6 +33,8 @@
 #include "notationscene/notationscenemodule.h"
 #include "playback/playbackmodule.h"
 #include "project/projectmodule.h"
+#include "project/iprojectconfiguration.h"
+#include "interactive/internal/iinteractiveprovider.h"
 #include "importexport/midi/midimodule.h"
 #include "importexport/musicxml/musicxmlmodule.h"
 
@@ -105,7 +107,27 @@ bool PianoBoosterApp::loadMainWindow(const muse::modularity::ContextPtr &ctxId)
 
 void PianoBoosterApp::doStartupScenario(const muse::modularity::ContextPtr &ctxId)
 {
-    Q_UNUSED(ctxId)
+    // Configure project migration so older scores open directly without modal prompts
+    auto projectConfig = muse::modularity::globalIoc()->resolve<mu::project::IProjectConfiguration>("project");
+    if (projectConfig) {
+        auto opt = mu::project::MigrationOptions();
+        opt.isAskAgain = false;
+        opt.isApplyMigration = false;
+        projectConfig->setMigrationOptions(mu::project::MigrationType::Pre_3_6, opt, false);
+        projectConfig->setMigrationOptions(mu::project::MigrationType::Ver_3_6, opt, false);
+    }
+
+    // Fallback response for unhandled interactive requests
+    auto provider = muse::modularity::ioc(ctxId)->resolve<muse::interactive::IInteractiveProvider>("interactive");
+    if (provider) {
+        provider->openRequested().onReceive(this, [this](muse::interactive::QmlLaunchData *data) {
+            if (data) {
+                auto ret = QVariantMap();
+                ret[QStringLiteral("errcode")] = 0;
+                data->setValue(QStringLiteral("ret"), ret);
+            }
+        });
+    }
 
     registerSoundFonts();
 

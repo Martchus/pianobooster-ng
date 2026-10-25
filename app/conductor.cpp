@@ -11,6 +11,8 @@
 #include "notation/inotation.h"
 #include "notation/inotationelements.h"
 #include "notation/inotationinteraction.h"
+#include "notation/inotationmidiinput.h"
+#include "midi/midievent.h"
 
 #include "engraving/dom/score.h"
 #include "engraving/dom/measure.h"
@@ -330,14 +332,18 @@ void Conductor::resetTranspose()
 
 void Conductor::onNotePlayed(int pitch, int velocity)
 {
-    // Sound note via playback engine
-    auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
-    if (playback) {
-        auto nlist = mu::engraving::NoteValList();
-        auto nv = mu::engraving::NoteVal(pitch);
-        nv.velocityOverride = velocity;
-        nlist.push_back(nv);
-        playback->playNotes(nlist, 0, nullptr);
+    // Sound note via notation's MIDI input preview pipeline
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    if (session && session->currentNotation()) {
+        auto notation = session->currentNotation();
+        if (notation->midiInput()) {
+            auto ev = muse::midi::Event();
+            ev.setMessageType(muse::midi::Event::MessageType::ChannelVoice10);
+            ev.setOpcode(muse::midi::Event::Opcode::NoteOn);
+            ev.setNote(static_cast<uint8_t>(pitch));
+            ev.setVelocity7(static_cast<uint8_t>(velocity));
+            notation->midiInput()->onMidiEventReceived(ev);
+        }
     }
 
     if (m_practiceChords.empty() || m_currentChordIndex >= m_practiceChords.size()) {
@@ -382,7 +388,17 @@ void Conductor::onNotePlayed(int pitch, int velocity)
 
 void Conductor::onNoteReleased(int pitch)
 {
-    Q_UNUSED(pitch)
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    if (session && session->currentNotation()) {
+        auto notation = session->currentNotation();
+        if (notation->midiInput()) {
+            auto ev = muse::midi::Event();
+            ev.setMessageType(muse::midi::Event::MessageType::ChannelVoice10);
+            ev.setOpcode(muse::midi::Event::Opcode::NoteOff);
+            ev.setNote(static_cast<uint8_t>(pitch));
+            notation->midiInput()->onMidiEventReceived(ev);
+        }
+    }
 }
 
 void Conductor::parseScoreChords()

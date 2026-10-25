@@ -9,13 +9,14 @@
 
 #include "ui/internal/guiapplication.h"
 #include "global/internal/cmdoptions.h"
+#include "async/asyncable.h"
 
 namespace PianoBooster {
 
 /*!
  * \brief The PianoBoosterApp class initializes MuseScore subsystems and hosts the main application context.
  */
-class PianoBoosterApp : public muse::ui::GuiApplication {
+class PianoBoosterApp : public muse::ui::GuiApplication, public muse::async::Asyncable {
 public:
     explicit PianoBoosterApp(const std::shared_ptr<muse::CmdOptions> &options);
     ~PianoBoosterApp() override;
