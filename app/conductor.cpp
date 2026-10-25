@@ -1,0 +1,591 @@
+#include "conductor.h"
+
+#include <QDebug>
+#include <QFileInfo>
+
+#include "project/inotationproject.h"
+#include "project/iprojectcreator.h"
+#include "project/iprojectsession.h"
+#include "playback/iplaybackcontroller.h"
+
+#include "notation/inotation.h"
+#include "notation/inotationelements.h"
+#include "notation/inotationinteraction.h"
+#include "notation/inotationmidiinput.h"
+#include "midi/midievent.h"
+
+#include "engraving/dom/score.h"
+#include "engraving/dom/measure.h"
+#include "engraving/dom/segment.h"
+#include "engraving/dom/chord.h"
+#include "engraving/dom/note.h"
+#include "engraving/dom/noteval.h"
+#include "engraving/dom/mscore.h"
+#include "engraving/dom/system.h"
+#include "engraving/dom/page.h"
+#include "engraving/style/style.h"
+
+namespace PianoBooster {
+
+namespace {
+
+QString pitchToName(int pitch)
+{
+    static constexpr const char *const noteNames[] = {
+        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"
+    };
+    if (pitch < 0 || pitch > 127) {
+        return QString();
+    }
+    auto octave = int(pitch / 12) - 1;
+    auto name = noteNames[pitch % 12];
+    return QStringLiteral("%1%2").arg(name).arg(octave);
+}
+
+} // namespace
+
+Conductor::Conductor(const muse::modularity::ContextPtr &iocCtx, QObject *parent)
+    : QObject(parent)
+    , muse::Contextable(iocCtx)
+    , m_playMode(FollowYou)
+    , m_practiceHand(BothHands)
+    , m_viewMode(PageMode)
+    , m_transposeOffset(0)
+    , m_currentChordIndex(0)
+{
+}
+
+Conductor::~Conductor()
+{
+}
+
+Rating *Conductor::rating()
+{
+    return &m_rating;
+}
+
+bool Conductor::hasScore() const
+{
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    return session && session->currentNotation() != nullptr;
+}
+
+QString Conductor::scoreTitle() const
+{
+    return m_scoreTitle;
+}
+
+bool Conductor::isPlaying() const
+{
+    auto playback = ioc()->resolve<mu::playback::IPlaybackState>("playback");
+    return playback && playback->isPlaying();
+}
+
+int Conductor::playMode() const
+{
+    return static_cast<int>(m_playMode);
+}
+
+void Conductor::setPlayMode(int mode)
+{
+    auto newMode = static_cast<PlayMode>(mode);
+    if (m_playMode != newMode) {
+        m_playMode = newMode;
+        Q_EMIT playModeChanged();
+    }
+}
+
+int Conductor::practiceHand() const
+{
+    return static_cast<int>(m_practiceHand);
+}
+
+void Conductor::setPracticeHand(int hand)
+{
+    auto newHand = static_cast<PracticeHand>(hand);
+    if (m_practiceHand != newHand) {
+        m_practiceHand = newHand;
+        updateStaffStyling();
+        Q_EMIT practiceHandChanged();
+    }
+}
+
+int Conductor::viewMode() const
+{
+    return static_cast<int>(m_viewMode);
+}
+
+void Conductor::setViewMode(int mode)
+{
+    auto newMode = static_cast<ViewMode>(mode);
+    if (m_viewMode == newMode) {
+        return;
+    }
+    m_viewMode = newMode;
+
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    if (session && session->currentNotation()) {
+        auto notation = session->currentNotation();
+        auto targetLayout = m_viewMode == LineMode
+            ? mu::engraving::LayoutMode::LINE
+            : mu::engraving::LayoutMode::PAGE;
+        notation->setViewMode(targetLayout);
+    }
+
+    Q_EMIT viewModeChanged();
+}
+
+qreal Conductor::tempoMultiplier() const
+{
+    auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
+    return playback ? playback->tempoMultiplier() : 1.0;
+}
+
+void Conductor::setTempoMultiplier(qreal multiplier)
+{
+    auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
+    if (playback) {
+        playback->setTempoMultiplier(static_cast<double>(multiplier));
+        Q_EMIT tempoMultiplierChanged();
+    }
+}
+
+int Conductor::transposeOffset() const
+{
+    return m_transposeOffset;
+}
+
+int Conductor::currentExpectedNote() const
+{
+    if (m_currentChordIndex < m_practiceChords.size()) {
+        const auto &chord = m_practiceChords[m_currentChordIndex];
+        if (!chord.pitches.empty()) {
+            return chord.pitches.front();
+        }
+    }
+    return -1;
+}
+
+QString Conductor::currentChordName() const
+{
+    if (m_currentChordIndex < m_practiceChords.size()) {
+        const auto &chord = m_practiceChords[m_currentChordIndex];
+        auto names = QStringList();
+        for (auto p : chord.pitches) {
+            names.append(pitchToName(p));
+        }
+        return names.join(QStringLiteral(" + "));
+    }
+    return QString();
+}
+
+QRectF Conductor::currentChordLogicalRect() const
+{
+    if (m_currentChordIndex >= m_practiceChords.size()) {
+        qWarning() << "currentChordLogicalRect: m_currentChordIndex >= size" << m_currentChordIndex << m_practiceChords.size();
+        return QRectF();
+    }
+
+    const auto &chord = m_practiceChords[m_currentChordIndex];
+    if (chord.notePtrs.empty()) {
+        qWarning() << "currentChordLogicalRect: chord.notePtrs empty";
+        return QRectF();
+    }
+
+    auto *note = chord.notePtrs.front();
+    if (!note || !note->chord()) {
+        qWarning() << "currentChordLogicalRect: note or note->chord is null";
+        return QRectF();
+    }
+
+    auto *ch = note->chord();
+    auto *measure = ch->measure();
+    if (!measure || !measure->system()) {
+        qWarning() << "currentChordLogicalRect: measure or system is null";
+        return QRectF();
+    }
+
+    auto *score = currentScore();
+    if (!score) {
+        qWarning() << "currentChordLogicalRect: score is null";
+        return QRectF();
+    }
+
+    auto *system = measure->system();
+    auto spatium = score->style().spatium();
+    auto noteX = ch->canvasPos().x();
+
+    auto systemBottomY = double(0.0);
+    for (auto i = std::size_t(0); i < score->nstaves(); ++i) {
+        auto *ss = system->staff(i);
+        if (ss && ss->show()) {
+            systemBottomY = ss->bbox().bottom();
+        }
+    }
+
+    auto x = noteX - spatium;
+    auto y = system->staffCanvasYpage(0) - 3.0 * spatium;
+    auto w = 0.4 * spatium;
+    auto h = systemBottomY + 6.0 * spatium;
+
+    qWarning() << "currentChordLogicalRect:" << x << y << w << h;
+    return QRectF(x, y, std::max(w, 2.0), std::max(h, 10.0));
+}
+
+bool Conductor::openFile(const QUrl &fileUrl)
+{
+    auto localPath = fileUrl.toLocalFile();
+    if (localPath.isEmpty()) {
+        localPath = fileUrl.toString();
+    }
+    return openFilePath(localPath);
+}
+
+bool Conductor::openFilePath(const QString &filePath)
+{
+    auto creator = muse::modularity::globalIoc()->resolve<mu::project::IProjectCreator>("project");
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    if (!creator || !session) {
+        qWarning() << "IProjectCreator or IProjectSession could not be resolved.";
+        return false;
+    }
+
+    auto project = creator->newProject(iocContext());
+    if (!project) {
+        qWarning() << "Failed to instantiate new project.";
+        return false;
+    }
+
+    auto stdPath = filePath.toStdString();
+    auto params = mu::project::OpenParams();
+    params.forceMode = true;
+    auto ret = project->load(stdPath, params);
+    if (!ret) {
+        qWarning() << "Failed to load score file:" << filePath << "Error:" << QString::fromStdString(ret.toString());
+        return false;
+    }
+
+    session->setProject(project);
+
+    auto fileInfo = QFileInfo(filePath);
+    m_scoreTitle = fileInfo.fileName();
+
+    // Set layout according to current view mode
+    if (session->currentNotation()) {
+        auto notation = session->currentNotation();
+        auto targetLayout = m_viewMode == LineMode
+            ? mu::engraving::LayoutMode::LINE
+            : mu::engraving::LayoutMode::PAGE;
+        notation->setViewMode(targetLayout);
+    }
+
+    m_rating.reset();
+    m_transposeOffset = 0;
+    parseScoreChords();
+    updateStaffStyling();
+
+    Q_EMIT scoreChanged();
+    Q_EMIT expectedNoteChanged();
+    Q_EMIT transposeOffsetChanged();
+    return true;
+}
+
+void Conductor::play()
+{
+    auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
+    if (playback) {
+        playback->play();
+        Q_EMIT playingChanged();
+    }
+}
+
+void Conductor::pause()
+{
+    auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
+    if (playback) {
+        playback->pause();
+        Q_EMIT playingChanged();
+    }
+}
+
+void Conductor::stop()
+{
+    auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
+    if (playback) {
+        playback->stop();
+        playback->seekBeat(0, 0);
+        m_currentChordIndex = 0;
+        highlightCurrentNotes(true);
+        Q_EMIT playingChanged();
+        Q_EMIT expectedNoteChanged();
+    }
+}
+
+void Conductor::togglePlayPause()
+{
+    if (isPlaying()) {
+        pause();
+    } else {
+        play();
+    }
+}
+
+void Conductor::transposeUp()
+{
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    if (!session || !session->currentNotation()) {
+        return;
+    }
+
+    auto notation = session->currentNotation();
+    if (notation->interaction()) {
+        notation->interaction()->transposeSemitone(1);
+        m_transposeOffset += 1;
+        parseScoreChords();
+        Q_EMIT transposeOffsetChanged();
+        Q_EMIT expectedNoteChanged();
+    }
+}
+
+void Conductor::transposeDown()
+{
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    if (!session || !session->currentNotation()) {
+        return;
+    }
+
+    auto notation = session->currentNotation();
+    if (notation->interaction()) {
+        notation->interaction()->transposeSemitone(-1);
+        m_transposeOffset -= 1;
+        parseScoreChords();
+        Q_EMIT transposeOffsetChanged();
+        Q_EMIT expectedNoteChanged();
+    }
+}
+
+void Conductor::resetTranspose()
+{
+    if (m_transposeOffset == 0) {
+        return;
+    }
+
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    if (!session || !session->currentNotation()) {
+        return;
+    }
+
+    auto notation = session->currentNotation();
+    if (notation->interaction()) {
+        notation->interaction()->transposeSemitone(-m_transposeOffset);
+        m_transposeOffset = 0;
+        parseScoreChords();
+        Q_EMIT transposeOffsetChanged();
+        Q_EMIT expectedNoteChanged();
+    }
+}
+
+void Conductor::onNotePlayed(int pitch, int velocity)
+{
+    // Sound note via notation's MIDI input preview pipeline
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    if (session && session->currentNotation()) {
+        auto notation = session->currentNotation();
+        if (notation->midiInput()) {
+            auto ev = muse::midi::Event();
+            ev.setMessageType(muse::midi::Event::MessageType::ChannelVoice10);
+            ev.setOpcode(muse::midi::Event::Opcode::NoteOn);
+            ev.setNote(static_cast<uint8_t>(pitch));
+            ev.setVelocity7(static_cast<uint8_t>(velocity));
+            notation->midiInput()->onMidiEventReceived(ev);
+        }
+    }
+
+    if (m_practiceChords.empty() || m_currentChordIndex >= m_practiceChords.size()) {
+        return;
+    }
+
+    auto &currentChord = m_practiceChords[m_currentChordIndex];
+    auto matched = bool(false);
+
+    for (auto i = std::size_t(0); i < currentChord.pitches.size(); ++i) {
+        auto staffIdx = currentChord.staffIndices[i];
+        if (m_practiceHand == RightHand && staffIdx != 0) {
+            continue;
+        }
+        if (m_practiceHand == LeftHand && staffIdx == 0) {
+            continue;
+        }
+
+        if (currentChord.pitches[i] == pitch) {
+            matched = true;
+            if (currentChord.notePtrs[i]) {
+                currentChord.notePtrs[i]->setColor(muse::draw::Color(40, 180, 40)); // Hit color (green)
+            }
+            break;
+        }
+    }
+
+    if (matched) {
+        m_rating.addPlayedNotes(1);
+        m_rating.calculateAccuracy(m_playMode == PlayAlong);
+        Q_EMIT noteMatched(pitch, true);
+
+        if (m_playMode == FollowYou) {
+            advancePracticeChord();
+        }
+    } else {
+        m_rating.addWrongNotes(1);
+        m_rating.calculateAccuracy(m_playMode == PlayAlong);
+        Q_EMIT noteMatched(pitch, false);
+    }
+}
+
+void Conductor::onNoteReleased(int pitch)
+{
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    if (session && session->currentNotation()) {
+        auto notation = session->currentNotation();
+        if (notation->midiInput()) {
+            auto ev = muse::midi::Event();
+            ev.setMessageType(muse::midi::Event::MessageType::ChannelVoice10);
+            ev.setOpcode(muse::midi::Event::Opcode::NoteOff);
+            ev.setNote(static_cast<uint8_t>(pitch));
+            notation->midiInput()->onMidiEventReceived(ev);
+        }
+    }
+}
+
+void Conductor::parseScoreChords()
+{
+    m_practiceChords.clear();
+    m_currentChordIndex = 0;
+
+    auto *score = currentScore();
+    qWarning() << "=== Conductor::parseScoreChords currentScore ===" << score;
+    if (!score) {
+        return;
+    }
+
+    auto totalNotes = int(0);
+
+    for (auto *m = score->firstMeasure(); m; m = m->nextMeasure()) {
+        for (auto *s = m->first(); s; s = s->next()) {
+            if (!s->isChordRest()) {
+                continue;
+            }
+
+            auto chordItem = PracticeChord();
+            chordItem.tick = s->tick().ticks();
+
+            for (auto staffIdx = mu::engraving::staff_idx_t(0); staffIdx < score->nstaves(); ++staffIdx) {
+                for (auto voice = std::size_t(0); voice < mu::engraving::VOICES; ++voice) {
+                    auto track = staffIdx * mu::engraving::VOICES + voice;
+                    auto *el = s->element(track);
+                    if (el && el->isChord()) {
+                        auto *chord = mu::engraving::toChord(el);
+                        for (auto *note : chord->notes()) {
+                            chordItem.pitches.push_back(note->pitch());
+                            chordItem.staffIndices.push_back(static_cast<int>(staffIdx));
+                            chordItem.notePtrs.push_back(note);
+                            ++totalNotes;
+                        }
+                    }
+                }
+            }
+
+            if (!chordItem.pitches.empty()) {
+                m_practiceChords.push_back(std::move(chordItem));
+            }
+        }
+    }
+
+    qWarning() << "=== parseScoreChords parsed chords ===" << m_practiceChords.size() << "totalNotes:" << totalNotes;
+    m_rating.reset();
+    m_rating.addTotalNotes(totalNotes);
+    highlightCurrentNotes(true);
+}
+
+void Conductor::updateStaffStyling()
+{
+    auto *score = currentScore();
+    if (!score) {
+        return;
+    }
+
+    auto inactiveStaff = int(-1);
+    if (m_practiceHand == RightHand) {
+        inactiveStaff = 1; // Staff 1 (left hand) inactive
+    } else if (m_practiceHand == LeftHand) {
+        inactiveStaff = 0; // Staff 0 (right hand) inactive
+    }
+
+    for (const auto &chord : m_practiceChords) {
+        for (auto i = std::size_t(0); i < chord.notePtrs.size(); ++i) {
+            auto *note = chord.notePtrs[i];
+            if (!note) {
+                continue;
+            }
+
+            if (inactiveStaff != -1 && chord.staffIndices[i] == inactiveStaff) {
+                note->setColor(muse::draw::Color(170, 170, 170, 140)); // Gray out
+            } else {
+                note->setColor(muse::draw::Color(0, 0, 0, 255));
+            }
+        }
+    }
+}
+
+void Conductor::advancePracticeChord()
+{
+    if (m_currentChordIndex + 1 < m_practiceChords.size()) {
+        highlightCurrentNotes(false);
+        ++m_currentChordIndex;
+        highlightCurrentNotes(true);
+
+        auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
+        if (playback && !m_practiceChords[m_currentChordIndex].notePtrs.empty()) {
+            auto *note = m_practiceChords[m_currentChordIndex].notePtrs.front();
+            playback->seekElement(note, false);
+        }
+
+        Q_EMIT expectedNoteChanged();
+    }
+}
+
+void Conductor::highlightCurrentNotes(bool active)
+{
+    if (m_currentChordIndex >= m_practiceChords.size()) {
+        return;
+    }
+
+    const auto &chord = m_practiceChords[m_currentChordIndex];
+    auto color = active
+        ? muse::draw::Color(30, 120, 240) // Blue active indicator
+        : muse::draw::Color(0, 0, 0);
+
+    for (auto i = std::size_t(0); i < chord.notePtrs.size(); ++i) {
+        if (chord.notePtrs[i]) {
+            if (m_practiceHand == RightHand && chord.staffIndices[i] != 0) {
+                continue;
+            }
+            if (m_practiceHand == LeftHand && chord.staffIndices[i] == 0) {
+                continue;
+            }
+            chord.notePtrs[i]->setColor(color);
+        }
+    }
+}
+
+mu::engraving::Score *Conductor::currentScore() const
+{
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    if (!session || !session->currentNotation()) {
+        return nullptr;
+    }
+
+    auto notation = session->currentNotation();
+    return notation->elements() ? notation->elements()->msScore() : nullptr;
+}
+
+} // namespace PianoBooster

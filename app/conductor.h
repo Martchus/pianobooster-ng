@@ -1,0 +1,143 @@
+#ifndef PIANOBOOSTER_CONDUCTOR_H
+#define PIANOBOOSTER_CONDUCTOR_H
+
+#include "./mscorecompat.h"
+#include "./rating.h"
+
+#include <QColor>
+#include <QObject>
+#include <QRectF>
+#include <QString>
+#include <QUrl>
+#include <vector>
+
+#include "async/asyncable.h"
+#include "global/modularity/ioc.h"
+#include "project/inotationproject_fwd.h"
+
+namespace mu::engraving {
+class Score;
+class Note;
+class Chord;
+} // namespace mu::engraving
+
+namespace mu::notation {
+class INotation;
+} // namespace mu::notation
+
+namespace PianoBooster {
+
+/*!
+ * \brief The Conductor class coordinates score practice, playback modes, hand selection, and note evaluation.
+ */
+class Conductor : public QObject, public muse::async::Asyncable, public muse::Contextable {
+    Q_OBJECT
+    Q_PROPERTY(PianoBooster::Rating *rating READ rating CONSTANT)
+    Q_PROPERTY(bool hasScore READ hasScore NOTIFY scoreChanged)
+    Q_PROPERTY(QString scoreTitle READ scoreTitle NOTIFY scoreChanged)
+    Q_PROPERTY(bool isPlaying READ isPlaying NOTIFY playingChanged)
+    Q_PROPERTY(int playMode READ playMode WRITE setPlayMode NOTIFY playModeChanged)
+    Q_PROPERTY(int practiceHand READ practiceHand WRITE setPracticeHand NOTIFY practiceHandChanged)
+    Q_PROPERTY(int viewMode READ viewMode WRITE setViewMode NOTIFY viewModeChanged)
+    Q_PROPERTY(qreal tempoMultiplier READ tempoMultiplier WRITE setTempoMultiplier NOTIFY tempoMultiplierChanged)
+    Q_PROPERTY(int transposeOffset READ transposeOffset NOTIFY transposeOffsetChanged)
+    Q_PROPERTY(int currentExpectedNote READ currentExpectedNote NOTIFY expectedNoteChanged)
+    Q_PROPERTY(QString currentChordName READ currentChordName NOTIFY expectedNoteChanged)
+    Q_PROPERTY(QRectF currentChordLogicalRect READ currentChordLogicalRect NOTIFY expectedNoteChanged)
+
+public:
+    enum PlayMode {
+        PlayAlong = 0,
+        FollowYou = 1
+    };
+    Q_ENUM(PlayMode)
+
+    enum PracticeHand {
+        BothHands = 0,
+        RightHand = 1,
+        LeftHand = 2
+    };
+    Q_ENUM(PracticeHand)
+
+    enum ViewMode {
+        PageMode = 0,
+        LineMode = 1
+    };
+    Q_ENUM(ViewMode)
+
+    explicit Conductor(const muse::modularity::ContextPtr &iocCtx, QObject *parent = nullptr);
+    ~Conductor() override;
+
+    Rating *rating();
+    bool hasScore() const;
+    QString scoreTitle() const;
+    bool isPlaying() const;
+    int playMode() const;
+    void setPlayMode(int mode);
+    int practiceHand() const;
+    void setPracticeHand(int hand);
+    int viewMode() const;
+    void setViewMode(int mode);
+    qreal tempoMultiplier() const;
+    void setTempoMultiplier(qreal multiplier);
+    int transposeOffset() const;
+    int currentExpectedNote() const;
+    QString currentChordName() const;
+    QRectF currentChordLogicalRect() const;
+
+public Q_SLOTS:
+    bool openFile(const QUrl &fileUrl);
+    bool openFilePath(const QString &filePath);
+    void play();
+    void pause();
+    void stop();
+    void togglePlayPause();
+    void transposeUp();
+    void transposeDown();
+    void resetTranspose();
+    void onNotePlayed(int pitch, int velocity);
+    void onNoteReleased(int pitch);
+
+Q_SIGNALS:
+    void scoreChanged();
+    void playingChanged();
+    void playModeChanged();
+    void practiceHandChanged();
+    void viewModeChanged();
+    void tempoMultiplierChanged();
+    void transposeOffsetChanged();
+    void expectedNoteChanged();
+    void noteMatched(int pitch, bool correct);
+
+private:
+    struct PracticeChord {
+        int tick = 0;
+        std::vector<int> pitches;
+        std::vector<int> staffIndices;
+        std::vector<mu::engraving::Note *> notePtrs;
+        bool completed = false;
+    };
+
+    void parseScoreChords();
+    void updateStaffStyling();
+    void advancePracticeChord();
+    void highlightCurrentNotes(bool active);
+    mu::engraving::Score *currentScore() const;
+    muse::modularity::ModulesContextIoC *ioc() const
+    {
+        return muse::modularity::ioc(iocContext());
+    }
+
+    Rating m_rating;
+    PlayMode m_playMode;
+    PracticeHand m_practiceHand;
+    ViewMode m_viewMode;
+    int m_transposeOffset;
+    QString m_scoreTitle;
+    std::vector<PracticeChord> m_practiceChords;
+    std::size_t m_currentChordIndex;
+};
+
+} // namespace PianoBooster
+
+#endif // PIANOBOOSTER_CONDUCTOR_H

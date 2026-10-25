@@ -6,13 +6,32 @@ set(META_APP_NAME "PianoBooster NG")
 set(META_GUI_OPTIONAL OFF)
 set(META_QT_VERSION 6.12.0)
 set(META_HAS_QUICK_GUI ON)
+set(META_HAS_WIDGETS_GUI ON)
 
-set(HEADER_FILES)
-set(SRC_FILES main.cpp)
+set(HEADER_FILES
+    pianoboosterapp.h
+    conductor.h
+    midimanager.h
+    rating.h
+    alsaworkaround.h
+    pianoboosterpaintview.h
+)
+set(SRC_FILES
+    main.cpp
+    pianoboosterapp.cpp
+    conductor.cpp
+    midimanager.cpp
+    rating.cpp
+    alsaworkaround.cpp
+    pianoboosterpaintview.cpp
+)
 
 set(QML_MAIN_FILES quick/qml/MainWindow.qml)
 
-set(QML_MAIN_SOURCE_FILES)
+set(QML_MAIN_SOURCE_FILES
+    pianoboosterpaintview.h
+    pianoboosterpaintview.cpp
+)
 
 # find c++utilities
 set(CPP_UTILITIES_REQUIRED_VERSION 5.36.0)
@@ -49,3 +68,70 @@ qt_add_qml_module(
     RESOURCE_PREFIX
     "/qt/qml/"
     NO_PLUGIN)
+
+set(MUSESCORE_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../MuseScore")
+set(MUSESCORE_BIN_DIR "${CMAKE_CURRENT_BINARY_DIR}/../MuseScore")
+
+target_include_directories(
+    ${META_TARGET_NAME}
+    SYSTEM
+    PRIVATE
+    ${MUSESCORE_SRC_DIR}
+    ${MUSESCORE_SRC_DIR}/src
+    ${MUSESCORE_SRC_DIR}/muse
+    ${MUSESCORE_SRC_DIR}/muse/framework
+    ${MUSESCORE_SRC_DIR}/muse/framework/global
+    ${MUSESCORE_BIN_DIR}
+    ${MUSESCORE_BIN_DIR}/src
+    ${MUSESCORE_BIN_DIR}/muse/framework
+)
+
+target_link_libraries(
+    ${META_TARGET_NAME}
+    PRIVATE
+    muse::global
+    muse::draw
+    muse::actions
+    muse::rcommand
+    muse::rcontrol
+    muse::audio
+    muse::midi
+    muse::midiremote
+    muse::mpe
+    muse::shortcuts
+    muse::ui
+    muse::ui_qml
+    muse::uicomponents
+    muse::uicomponents_qml
+    muse::interactive
+    muse::languages
+    muse::multiwindows
+    muse::network
+    muse::cloud
+    braille
+    braille_qml
+    engraving
+    notation
+    notationscene
+    notationscene_qml
+    playback
+    project
+    iex_midi
+    iex_musicxml
+)
+
+if (UNIX AND NOT APPLE)
+    find_package(ALSA QUIET)
+    if (TARGET ALSA::ALSA)
+        target_link_libraries(${META_TARGET_NAME} PRIVATE ALSA::ALSA)
+    endif ()
+endif ()
+
+if (BUILD_TESTING)
+    use_qt_module(MODULE Test PREFIX "${QT_PACKAGE_PREFIX}" LIBRARIES_VARIABLE TEST_LIBS)
+    qt_add_executable(ratingtests tests/ratingtests.cpp rating.cpp rating.h)
+    target_link_libraries(ratingtests PRIVATE Qt6::Core ${TEST_LIBS} Qt6::Gui)
+    add_test(NAME ratingtests COMMAND ratingtests)
+endif ()
+
+
