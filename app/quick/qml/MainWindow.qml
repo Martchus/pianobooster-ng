@@ -151,7 +151,7 @@ ApplicationWindow {
             Layout.fillHeight: true
             clip: true
 
-            NotationPaintView {
+            PianoBoosterPaintView {
                 id: notationView
                 anchors.fill: parent
                 focus: true
@@ -159,6 +159,18 @@ ApplicationWindow {
                 Component.onCompleted: {
                     notationView.load();
                     notationView.forceFocusIn();
+                }
+
+                // Playback cursor overlay inside view
+                Rectangle {
+                    id: playbackCursor
+                    color: "#2979FF"
+                    opacity: 0.6
+                    visible: conductor && conductor.isPlaying
+
+                    Component.onCompleted: {
+                        notationView.setPlaybackCursorItem(playbackCursor);
+                    }
                 }
 
                 // Keyboard handling for practicing on PC keyboard without MIDI hardware
@@ -176,18 +188,6 @@ ApplicationWindow {
                         midiManager.playKeyboardNote(pitch, 0, false);
                         event.accepted = true;
                     }
-                }
-            }
-
-            // Playback cursor overlay
-            Rectangle {
-                id: playbackCursor
-                color: "#2979FF"
-                opacity: 0.6
-                visible: conductor && conductor.isPlaying
-
-                Component.onCompleted: {
-                    notationView.setPlaybackCursorItem(playbackCursor);
                 }
             }
 

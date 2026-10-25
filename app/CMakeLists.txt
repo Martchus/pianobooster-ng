@@ -14,6 +14,7 @@ set(HEADER_FILES
     midimanager.h
     rating.h
     alsaworkaround.h
+    pianoboosterpaintview.h
 )
 set(SRC_FILES
     main.cpp
@@ -22,11 +23,15 @@ set(SRC_FILES
     midimanager.cpp
     rating.cpp
     alsaworkaround.cpp
+    pianoboosterpaintview.cpp
 )
 
 set(QML_MAIN_FILES quick/qml/MainWindow.qml)
 
-set(QML_MAIN_SOURCE_FILES)
+set(QML_MAIN_SOURCE_FILES
+    pianoboosterpaintview.h
+    pianoboosterpaintview.cpp
+)
 
 # find c++utilities
 set(CPP_UTILITIES_REQUIRED_VERSION 5.36.0)

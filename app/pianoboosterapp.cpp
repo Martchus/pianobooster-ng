@@ -20,6 +20,7 @@
 #include "shortcuts_v2/shortcutsmodule.h"
 #include "ui/uimodule.h"
 #include "ui/iuiengine.h"
+#include "ui/iuiconfiguration.h"
 #include "uicomponents/uicomponentsmodule.h"
 #include "interactive/interactivemodule.h"
 #include "languages/languagesmodule.h"
@@ -107,6 +108,12 @@ bool PianoBoosterApp::loadMainWindow(const muse::modularity::ContextPtr &ctxId)
 
 void PianoBoosterApp::doStartupScenario(const muse::modularity::ContextPtr &ctxId)
 {
+    // Fix Linux EDID reporting erroneous physical DPI (e.g. 17 DPI on large TV displays)
+    auto uiConfig = muse::modularity::globalIoc()->resolve<muse::ui::IUiConfiguration>("ui");
+    if (uiConfig) {
+        uiConfig->setCustomPhysicalDotsPerInch(96.0);
+    }
+
     // Configure project migration so older scores open directly without modal prompts
     auto projectConfig = muse::modularity::globalIoc()->resolve<mu::project::IProjectConfiguration>("project");
     if (projectConfig) {
