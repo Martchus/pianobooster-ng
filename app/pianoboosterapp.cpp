@@ -1,0 +1,147 @@
+#include "pianoboosterapp.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickWindow>
+#include <QStandardPaths>
+
+#include "actions/actionsmodule.h"
+#include "rcommand/rcommandmodule.h"
+#include "rcontrol/rcontrolmodule.h"
+#include "audio/main/audiomodule.h"
+#include "audio/main/isoundfontcontroller.h"
+#include "draw/drawmodule.h"
+#include "midi/midimodule.h"
+#include "midiremote/midiremotemodule.h"
+#include "mpe/mpemodule.h"
+#include "shortcuts_v2/shortcutsmodule.h"
+#include "ui/uimodule.h"
+#include "ui/iuiengine.h"
+#include "uicomponents/uicomponentsmodule.h"
+#include "interactive/interactivemodule.h"
+#include "languages/languagesmodule.h"
+#include "multiwindows/multiwindowsmodule.h"
+#include "network/networkmodule.h"
+#include "cloud/cloudmodule.h"
+
+#include "braille/braillemodule.h"
+#include "engraving/engravingmodule.h"
+#include "notation/notationmodule.h"
+#include "notationscene/notationscenemodule.h"
+#include "playback/playbackmodule.h"
+#include "project/projectmodule.h"
+#include "importexport/midi/midimodule.h"
+#include "importexport/musicxml/musicxmlmodule.h"
+
+namespace PianoBooster {
+
+PianoBoosterApp::PianoBoosterApp(const std::shared_ptr<muse::CmdOptions> &options)
+    : muse::ui::GuiApplication(options)
+{
+}
+
+PianoBoosterApp::~PianoBoosterApp()
+{
+}
+
+void PianoBoosterApp::initModules()
+{
+    addModule(new muse::actions::ActionsModule());
+    addModule(new muse::rcommand::RCommandModule());
+    addModule(new muse::rcontrol::RControlModule());
+    addModule(new muse::audio::AudioModule());
+    addModule(new muse::draw::DrawModule());
+    addModule(new muse::midi::MidiModule());
+    addModule(new muse::midiremote::MidiRemoteModule());
+    addModule(new muse::mpe::MpeModule());
+    addModule(new muse::shortcuts::ShortcutsModule());
+    addModule(new muse::ui::UiModule());
+    addModule(new muse::uicomponents::UiComponentsModule());
+    addModule(new muse::interactive::InteractiveModule());
+    addModule(new muse::languages::LanguagesModule());
+    addModule(new muse::mi::MultiWindowsModule());
+    addModule(new muse::network::NetworkModule());
+    addModule(new muse::cloud::CloudModule());
+
+    addModule(new mu::braille::BrailleModule());
+    addModule(new mu::engraving::EngravingModule());
+    addModule(new mu::notation::NotationModule());
+    addModule(new mu::notation::NotationSceneModule());
+    addModule(new mu::playback::PlaybackModule());
+    addModule(new mu::project::ProjectModule());
+    addModule(new mu::iex::midi::MidiModule());
+    addModule(new mu::iex::musicxml::MusicXmlModule());
+}
+
+void PianoBoosterApp::setInitialFile(const QString &filePath)
+{
+    m_initialFilePath = filePath;
+}
+
+QString PianoBoosterApp::mainWindowQmlPath(const QString &platform) const
+{
+    Q_UNUSED(platform)
+    return QStringLiteral("qrc:/qt/qml/PianoBooster/quick/qml/MainWindow.qml");
+}
+
+bool PianoBoosterApp::loadMainWindow(const muse::modularity::ContextPtr &ctxId)
+{
+    m_conductor = std::make_unique<Conductor>(ctxId);
+    m_midiManager = std::make_unique<MidiManager>();
+
+    auto uiengine = muse::modularity::ioc(ctxId)->resolve<muse::ui::IUiEngine>("app");
+    if (uiengine && uiengine->qmlAppEngine()) {
+        auto *const rootCtx = uiengine->qmlAppEngine()->rootContext();
+        rootCtx->setContextProperty(QStringLiteral("conductor"), m_conductor.get());
+        rootCtx->setContextProperty(QStringLiteral("midiManager"), m_midiManager.get());
+        rootCtx->setContextProperty(QStringLiteral("rating"), m_conductor->rating());
+    }
+
+    return muse::ui::GuiApplication::loadMainWindow(ctxId);
+}
+
+void PianoBoosterApp::doStartupScenario(const muse::modularity::ContextPtr &ctxId)
+{
+    Q_UNUSED(ctxId)
+
+    registerSoundFonts();
+
+    if (m_midiManager) {
+        m_midiManager->init();
+        QObject::connect(m_midiManager.get(), &MidiManager::notePlayed, m_conductor.get(), &Conductor::onNotePlayed);
+        QObject::connect(m_midiManager.get(), &MidiManager::noteReleased, m_conductor.get(), &Conductor::onNoteReleased);
+    }
+
+    if (!m_initialFilePath.isEmpty() && m_conductor) {
+        m_conductor->openFilePath(m_initialFilePath);
+    }
+}
+
+void PianoBoosterApp::registerSoundFonts()
+{
+    auto sfc = muse::modularity::globalIoc()->resolve<muse::audio::ISoundFontController>("audio");
+    if (!sfc) {
+        return;
+    }
+
+    // Try finding soundfonts from various known paths
+    const auto searchPaths = QStringList{
+        QCoreApplication::applicationDirPath() + QStringLiteral("/../MuseScore/share/sound/MS Basic.sf3"),
+        QCoreApplication::applicationDirPath() + QStringLiteral("/share/sound/MS Basic.sf3"),
+        QStringLiteral("/run/media/devel-nvme/projects/c++/cmake/pianobooster-ng/MuseScore/share/sound/MS Basic.sf3"),
+        QStringLiteral("/run/media/devel-nvme/projects/c++/cmake/pianobooster-ng/MuseScore/share/sound/FluidR3Mono_GM.sf3")
+    };
+
+    for (const auto &path : searchPaths) {
+        if (QFile::exists(path)) {
+            auto uri = muse::audio::synth::SoundFontUri::fromLocalFile(path.toStdString());
+            sfc->addSoundFont(uri);
+            break;
+        }
+    }
+}
+
+} // namespace PianoBooster

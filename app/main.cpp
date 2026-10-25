@@ -1,3 +1,5 @@
+#include "./pianoboosterapp.h"
+
 #include <c++utilities/application/argumentparser.h>
 #include <c++utilities/application/commandlineutils.h>
 #include <c++utilities/io/ansiescapecodes.h>
@@ -6,11 +8,12 @@
 #include <qtutilities/resources/qtconfigarguments.h>
 #include <qtutilities/resources/resources.h>
 
-#include <QGuiApplication>
-#include <QQmlApplicationEngine>
+#include <QApplication>
+#include <QQuickWindow>
 
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 
 #include "resources/config.h"
 #include "resources/qtconfig.h"
@@ -26,26 +29,39 @@ CPP_UTILITIES_MAIN_EXPORT int main(int argc, char *argv[])
     auto parser = CppUtilities::ArgumentParser();
     auto qtConfigArgs = QT_CONFIG_ARGUMENTS();
     auto &quickGuiArg = qtConfigArgs.qtQuickGuiArg();
+    quickGuiArg.setFlags(CppUtilities::Argument::Flags::Implicit | CppUtilities::Argument::Flags::Combinable);
+
+    auto fileArg = CppUtilities::Argument("file", '\0', "Score or MIDI file to open");
+    fileArg.setRequiredValueCount(1);
+    fileArg.setFlags(CppUtilities::Argument::Flags::Combinable);
+
     parser.setMainArguments({&quickGuiArg});
+    parser.addMainArgument(&parser.helpArg());
+    parser.addMainArgument(&fileArg);
     parser.parseArgs(argc, argv);
-    if (!quickGuiArg.isPresent()) {
+    if (parser.helpArg().isPresent()) {
         return EXIT_SUCCESS;
     }
 
-    SET_QT_APPLICATION_INFO;
-    auto app = QGuiApplication(argc, const_cast<char **>(argv));
-    auto engine = QQmlApplicationEngine();
-    QObject::connect(
-        &engine, &QQmlApplicationEngine::objectCreated, &app,
-        [](QObject *obj, const QUrl &objUrl) {
-            if (!obj) {
-                std::cerr << "Unable to load " << objUrl.toString().toStdString() << '\n';
-                QCoreApplication::exit(EXIT_FAILURE);
-            }
-        },
-        Qt::QueuedConnection);
-    QObject::connect(&engine, &QQmlApplicationEngine::quit, &app, &QGuiApplication::quit);
-    engine.loadFromModule("PianoBooster", "MainWindow");
+    qputenv("QT_STYLE_OVERRIDE", "Fusion");
+    qputenv("QML_DISABLE_DISK_CACHE", "true");
 
-    return app.exec();
+    SET_QT_APPLICATION_INFO;
+    auto qapp = QApplication(argc, const_cast<char **>(argv));
+    QQuickWindow::setDefaultAlphaBuffer(true);
+
+    auto cmdOptions = std::make_shared<muse::CmdOptions>();
+    cmdOptions->runMode = muse::IApplication::RunMode::GuiApp;
+
+    auto app = std::make_shared<PianoBooster::PianoBoosterApp>(cmdOptions);
+    app->initModules();
+
+    if (fileArg.isPresent() && fileArg.firstValue()) {
+        app->setInitialFile(QString::fromUtf8(fileArg.firstValue()));
+    }
+
+    app->setup();
+    app->setupNewContext({});
+
+    return qapp.exec();
 }
