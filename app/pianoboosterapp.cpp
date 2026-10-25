@@ -31,6 +31,7 @@
 #include "braille/braillemodule.h"
 #include "engraving/engravingmodule.h"
 #include "notation/notationmodule.h"
+#include "notation/inotationcontextconfiguration.h"
 #include "notationscene/notationscenemodule.h"
 #include "playback/playbackmodule.h"
 #include "project/projectmodule.h"
@@ -38,6 +39,11 @@
 #include "interactive/internal/iinteractiveprovider.h"
 #include "importexport/midi/midimodule.h"
 #include "importexport/musicxml/musicxmlmodule.h"
+
+#include "ui/iuicontextconfiguration.h"
+#include "engraving/dom/mscore.h"
+
+#include <cmath>
 
 namespace PianoBooster {
 
@@ -94,6 +100,11 @@ bool PianoBoosterApp::loadMainWindow(const muse::modularity::ContextPtr &ctxId)
 {
     m_conductor = std::make_unique<Conductor>(ctxId);
     m_midiManager = std::make_unique<MidiManager>();
+
+    auto uiConfig = muse::modularity::globalIoc()->resolve<muse::ui::IUiConfiguration>("ui");
+    if (uiConfig) {
+        uiConfig->setCustomPhysicalDotsPerInch(96.0);
+    }
 
     auto uiengine = muse::modularity::ioc(ctxId)->resolve<muse::ui::IUiEngine>("app");
     if (uiengine && uiengine->qmlAppEngine()) {

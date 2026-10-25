@@ -17,6 +17,12 @@ class PianoBoosterPaintView : public mu::notation::NotationPaintView {
 public:
     explicit PianoBoosterPaintView(QQuickItem *parent = nullptr);
 
+    Q_INVOKABLE void zoomToPageWidth();
+    Q_INVOKABLE void zoomToWholePage();
+    Q_INVOKABLE void setZoom(int percent);
+
+    void paint(QPainter *qp) override;
+
 protected:
     QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *data) override;
 };

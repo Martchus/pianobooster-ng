@@ -105,6 +105,26 @@ ApplicationWindow {
 
             ToolSeparator {}
 
+            ToolButton {
+                text: "🔍−"
+                enabled: conductor && conductor.hasScore
+                onClicked: notationView.zoomOut()
+            }
+
+            ToolButton {
+                text: "🔍+"
+                enabled: conductor && conductor.hasScore
+                onClicked: notationView.zoomIn()
+            }
+
+            ToolButton {
+                text: "Fit Width"
+                enabled: conductor && conductor.hasScore
+                onClicked: notationView.zoomToPageWidth()
+            }
+
+            ToolSeparator {}
+
             Label {
                 text: "Tempo: " + Math.round((conductor ? conductor.tempoMultiplier : 1.0) * 100) + "%"
             }
@@ -161,6 +181,13 @@ ApplicationWindow {
                     notationView.forceFocusIn();
                 }
 
+                Connections {
+                    target: conductor
+                    function onScoreChanged() {
+                        notationView.zoomToPageWidth();
+                    }
+                }
+
                 // Playback cursor overlay inside view
                 Rectangle {
                     id: playbackCursor
@@ -187,6 +214,38 @@ ApplicationWindow {
                     if (pitch !== -1 && midiManager) {
                         midiManager.playKeyboardNote(pitch, 0, false);
                         event.accepted = true;
+                    }
+                }
+            }
+
+            ScrollBar {
+                id: vScrollBar
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                orientation: Qt.Vertical
+                size: notationView.verticalScrollbarSize
+                position: notationView.startVerticalScrollPosition
+                visible: size < 1.0
+                onPositionChanged: {
+                    if (pressed) {
+                        notationView.scrollVertical(position);
+                    }
+                }
+            }
+
+            ScrollBar {
+                id: hScrollBar
+                anchors.left: parent.left
+                anchors.right: vScrollBar.left
+                anchors.bottom: parent.bottom
+                orientation: Qt.Horizontal
+                size: notationView.horizontalScrollbarSize
+                position: notationView.startHorizontalScrollPosition
+                visible: size < 1.0
+                onPositionChanged: {
+                    if (pressed) {
+                        notationView.scrollHorizontal(position);
                     }
                 }
             }
