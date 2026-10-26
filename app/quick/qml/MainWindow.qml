@@ -184,19 +184,48 @@ ApplicationWindow {
                 Connections {
                     target: conductor
                     function onScoreChanged() {
-                        notationView.zoomToPageWidth();
+                        if (conductor.viewMode === 0) {
+                            notationView.zoomToPageWidth();
+                        }
+                    }
+                    function onExpectedNoteChanged() {
+                        if (conductor && conductor.viewMode === 1 && conductor.hasScore) {
+                            notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
+                        }
                     }
                 }
 
-                // Playback cursor overlay inside view
+                // Current note cursor overlay inside view
                 Rectangle {
-                    id: playbackCursor
+                    id: currentNoteMarker
                     color: "#2979FF"
                     opacity: 0.6
-                    visible: conductor && conductor.isPlaying
+                    visible: conductor && conductor.hasScore && conductor.currentChordLogicalRect.width > 0
 
-                    Component.onCompleted: {
-                        notationView.setPlaybackCursorItem(playbackCursor);
+                    // Keep mapped to notation view position
+                    function updatePosition() {
+                        if (!conductor || !conductor.hasScore) return;
+                        var r = notationView.mapFromLogical(conductor.currentChordLogicalRect);
+                        if (r.width > 0 && r.height > 0) {
+                            currentNoteMarker.x = r.x;
+                            currentNoteMarker.y = r.y;
+                            currentNoteMarker.width = Math.max(r.width, 3);
+                            currentNoteMarker.height = r.height;
+                        }
+                    }
+
+                    Connections {
+                        target: conductor
+                        function onExpectedNoteChanged() {
+                            currentNoteMarker.updatePosition();
+                        }
+                    }
+
+                    Connections {
+                        target: notationView
+                        function onMatrixChanged() {
+                            currentNoteMarker.updatePosition();
+                        }
                     }
                 }
 

@@ -33,6 +33,35 @@ void PianoBoosterPaintView::setZoom(int percent)
     }
 }
 
+void PianoBoosterPaintView::centerOnLogicalPoint(const QPointF &logicPoint)
+{
+    auto viewRect = viewport();
+    auto targetPos = muse::PointF(logicPoint.x() - (viewRect.width() / 2.0), logicPoint.y() - (viewRect.height() / 2.0));
+    moveCanvasToPosition(targetPos);
+}
+
+void PianoBoosterPaintView::centerOnLogicalRect(const QRectF &logicRect)
+{
+    if (logicRect.isNull() || !logicRect.isValid()) {
+        return;
+    }
+    auto viewRect = viewport();
+    // Center horizontally on the note
+    auto targetPos = muse::PointF(logicRect.center().x() - (viewRect.width() / 2.0), viewRect.y());
+    if (!viewRect.intersects(muse::RectF::fromQRectF(logicRect))) {
+        targetPos.setY(logicRect.center().y() - (viewRect.height() / 2.0));
+    }
+    moveCanvasToPosition(targetPos);
+}
+
+QRectF PianoBoosterPaintView::mapFromLogical(const QRectF &logicRect) const
+{
+    if (logicRect.isNull() || !logicRect.isValid()) {
+        return QRectF();
+    }
+    return fromLogical(muse::RectF::fromQRectF(logicRect)).toQRectF();
+}
+
 void PianoBoosterPaintView::paint(QPainter *qp)
 {
     auto dpr = window() ? window()->devicePixelRatio() : 1.0;

@@ -21,7 +21,9 @@
 #include "engraving/dom/note.h"
 #include "engraving/dom/noteval.h"
 #include "engraving/dom/mscore.h"
-#include "engraving/rendering/layoutoptions.h"
+#include "engraving/dom/system.h"
+#include "engraving/dom/page.h"
+#include "engraving/style/style.h"
 
 namespace PianoBooster {
 
@@ -175,6 +177,59 @@ QString Conductor::currentChordName() const
         return names.join(QStringLiteral(" + "));
     }
     return QString();
+}
+
+QRectF Conductor::currentChordLogicalRect() const
+{
+    if (m_currentChordIndex >= m_practiceChords.size()) {
+        qWarning() << "currentChordLogicalRect: m_currentChordIndex >= size" << m_currentChordIndex << m_practiceChords.size();
+        return QRectF();
+    }
+
+    const auto &chord = m_practiceChords[m_currentChordIndex];
+    if (chord.notePtrs.empty()) {
+        qWarning() << "currentChordLogicalRect: chord.notePtrs empty";
+        return QRectF();
+    }
+
+    auto *note = chord.notePtrs.front();
+    if (!note || !note->chord()) {
+        qWarning() << "currentChordLogicalRect: note or note->chord is null";
+        return QRectF();
+    }
+
+    auto *ch = note->chord();
+    auto *measure = ch->measure();
+    if (!measure || !measure->system()) {
+        qWarning() << "currentChordLogicalRect: measure or system is null";
+        return QRectF();
+    }
+
+    auto *score = currentScore();
+    if (!score) {
+        qWarning() << "currentChordLogicalRect: score is null";
+        return QRectF();
+    }
+
+    auto *system = measure->system();
+    auto spatium = score->style().spatium();
+    auto noteX = ch->canvasPos().x();
+
+    auto systemBottomY = double(0.0);
+    for (auto i = std::size_t(0); i < score->nstaves(); ++i) {
+        auto *ss = system->staff(i);
+        if (ss && ss->show()) {
+            systemBottomY = ss->bbox().bottom();
+        }
+    }
+
+    auto x = noteX - spatium;
+    auto y = system->staffCanvasYpage(0) - 3.0 * spatium;
+    auto w = 0.4 * spatium;
+    auto h = systemBottomY + 6.0 * spatium;
+
+    qWarning() << "currentChordLogicalRect:" << x << y << w << h;
+    return QRectF(x, y, std::max(w, 2.0), std::max(h, 10.0));
 }
 
 bool Conductor::openFile(const QUrl &fileUrl)
@@ -407,6 +462,7 @@ void Conductor::parseScoreChords()
     m_currentChordIndex = 0;
 
     auto *score = currentScore();
+    qWarning() << "=== Conductor::parseScoreChords currentScore ===" << score;
     if (!score) {
         return;
     }
@@ -444,6 +500,7 @@ void Conductor::parseScoreChords()
         }
     }
 
+    qWarning() << "=== parseScoreChords parsed chords ===" << m_practiceChords.size() << "totalNotes:" << totalNotes;
     m_rating.reset();
     m_rating.addTotalNotes(totalNotes);
     highlightCurrentNotes(true);

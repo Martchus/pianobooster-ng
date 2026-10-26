@@ -20,6 +20,9 @@ public:
     Q_INVOKABLE void zoomToPageWidth();
     Q_INVOKABLE void zoomToWholePage();
     Q_INVOKABLE void setZoom(int percent);
+    Q_INVOKABLE void centerOnLogicalPoint(const QPointF &logicPoint);
+    Q_INVOKABLE void centerOnLogicalRect(const QRectF &logicRect);
+    Q_INVOKABLE QRectF mapFromLogical(const QRectF &logicRect) const;
 
     void paint(QPainter *qp) override;
 

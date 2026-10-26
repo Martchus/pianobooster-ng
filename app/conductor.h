@@ -6,6 +6,7 @@
 
 #include <QColor>
 #include <QObject>
+#include <QRectF>
 #include <QString>
 #include <QUrl>
 #include <vector>
@@ -42,6 +43,7 @@ class Conductor : public QObject, public muse::async::Asyncable, public muse::Co
     Q_PROPERTY(int transposeOffset READ transposeOffset NOTIFY transposeOffsetChanged)
     Q_PROPERTY(int currentExpectedNote READ currentExpectedNote NOTIFY expectedNoteChanged)
     Q_PROPERTY(QString currentChordName READ currentChordName NOTIFY expectedNoteChanged)
+    Q_PROPERTY(QRectF currentChordLogicalRect READ currentChordLogicalRect NOTIFY expectedNoteChanged)
 
 public:
     enum PlayMode {
@@ -81,6 +83,7 @@ public:
     int transposeOffset() const;
     int currentExpectedNote() const;
     QString currentChordName() const;
+    QRectF currentChordLogicalRect() const;
 
 public Q_SLOTS:
     bool openFile(const QUrl &fileUrl);
