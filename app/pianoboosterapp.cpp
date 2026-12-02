@@ -36,6 +36,7 @@
 #include "playback/playbackmodule.h"
 #include "project/projectmodule.h"
 #include "project/iprojectconfiguration.h"
+#include "notationscene/inotationsceneconfiguration.h"
 #include "interactive/internal/iinteractiveprovider.h"
 #include "importexport/midi/midimodule.h"
 #include "importexport/musicxml/musicxmlmodule.h"
@@ -118,6 +119,13 @@ void PianoBoosterApp::doStartupScenario(const muse::modularity::ContextPtr &ctxI
     auto uiConfig = muse::modularity::globalIoc()->resolve<muse::ui::IUiConfiguration>("ui");
     if (uiConfig) {
         uiConfig->setCustomPhysicalDotsPerInch(96.0);
+    }
+
+    // Enable smooth panning and allow overscroll for center-locked single line view
+    auto notationSceneConfig = muse::modularity::globalIoc()->resolve<mu::notation::INotationSceneConfiguration>("notationscene");
+    if (notationSceneConfig) {
+        notationSceneConfig->setIsSmoothPanning(true);
+        notationSceneConfig->setIsLimitCanvasScrollArea(false);
     }
 
     // Configure project migration so older scores open directly without modal prompts

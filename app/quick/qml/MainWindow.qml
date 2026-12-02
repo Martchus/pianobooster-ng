@@ -186,21 +186,74 @@ ApplicationWindow {
                     function onScoreChanged() {
                         if (conductor.viewMode === 0) {
                             notationView.zoomToPageWidth();
+                        } else {
+                            notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
+                        }
+                    }
+                    function onViewModeChanged() {
+                        if (conductor.viewMode === 0) {
+                            notationView.zoomToPageWidth();
+                        } else {
+                            notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
                         }
                     }
                     function onExpectedNoteChanged() {
-                        if (conductor && conductor.viewMode === 1 && conductor.hasScore) {
+                        if (conductor && conductor.viewMode === 1 && conductor.hasScore && !conductor.isPlaying) {
                             notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
                         }
                     }
                 }
 
-                // Current note cursor overlay inside view
+                Connections {
+                    target: notationView
+                    function onUserScrolled() {
+                        if (conductor && conductor.viewMode === 1 && conductor.hasScore) {
+                            conductor.seekToLogicalX(notationView.centerLogicalX());
+                        }
+                    }
+                }
+
+                // Central playback position marker for single line view
+                Rectangle {
+                    id: centerLineMarker
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: 3
+                    color: "#2979FF"
+                    opacity: 0.8
+                    z: 5
+                    visible: conductor && conductor.hasScore && conductor.viewMode === 1
+
+                    // Top indicator head
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 9
+                        height: 9
+                        radius: 2
+                        color: "#2979FF"
+                        transform: Rotation { origin.x: 4.5; origin.y: 4.5; angle: 45 }
+                    }
+
+                    // Bottom indicator head
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 9
+                        height: 9
+                        radius: 2
+                        color: "#2979FF"
+                        transform: Rotation { origin.x: 4.5; origin.y: 4.5; angle: 45 }
+                    }
+                }
+
+                // Current note cursor overlay inside view (page view)
                 Rectangle {
                     id: currentNoteMarker
                     color: "#2979FF"
                     opacity: 0.6
-                    visible: conductor && conductor.hasScore && conductor.currentChordLogicalRect.width > 0
+                    visible: conductor && conductor.hasScore && conductor.viewMode === 0 && conductor.currentChordLogicalRect.width > 0
 
                     // Keep mapped to notation view position
                     function updatePosition() {
@@ -275,6 +328,9 @@ ApplicationWindow {
                 onPositionChanged: {
                     if (pressed) {
                         notationView.scrollHorizontal(position);
+                        if (conductor && conductor.viewMode === 1 && conductor.hasScore) {
+                            conductor.seekToLogicalX(notationView.centerLogicalX());
+                        }
                     }
                 }
             }
