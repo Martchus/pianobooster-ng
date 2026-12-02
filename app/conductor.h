@@ -4,6 +4,8 @@
 #include "./mscorecompat.h"
 #include "./rating.h"
 
+#include "types/secs.h"
+
 #include <QColor>
 #include <QObject>
 #include <QRectF>
@@ -84,6 +86,7 @@ public:
     int currentExpectedNote() const;
     QString currentChordName() const;
     QRectF currentChordLogicalRect() const;
+    Q_INVOKABLE void seekToLogicalX(qreal x);
 
 public Q_SLOTS:
     bool openFile(const QUrl &fileUrl);
@@ -112,6 +115,7 @@ Q_SIGNALS:
 private:
     struct PracticeChord {
         int tick = 0;
+        double canvasX = 0.0;
         std::vector<int> pitches;
         std::vector<int> staffIndices;
         std::vector<mu::engraving::Note *> notePtrs;
@@ -122,6 +126,8 @@ private:
     void updateStaffStyling();
     void advancePracticeChord();
     void highlightCurrentNotes(bool active);
+    void setupPlaybackListeners();
+    void onPlaybackPositionChanged(muse::secs_t secs);
     mu::engraving::Score *currentScore() const;
     muse::modularity::ModulesContextIoC *ioc() const
     {

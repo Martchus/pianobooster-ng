@@ -23,10 +23,16 @@ public:
     Q_INVOKABLE void centerOnLogicalPoint(const QPointF &logicPoint);
     Q_INVOKABLE void centerOnLogicalRect(const QRectF &logicRect);
     Q_INVOKABLE QRectF mapFromLogical(const QRectF &logicRect) const;
+    Q_INVOKABLE QPointF mapToLogical(const QPointF &viewPoint) const;
+    Q_INVOKABLE qreal centerLogicalX() const;
 
     void paint(QPainter *qp) override;
 
+Q_SIGNALS:
+    void userScrolled();
+
 protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
     QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *data) override;
 };
 

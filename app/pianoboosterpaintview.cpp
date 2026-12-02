@@ -1,7 +1,9 @@
 #include "pianoboosterpaintview.h"
 
+#include <QMouseEvent>
 #include <QPainter>
 #include <QQuickWindow>
+#include <QWheelEvent>
 
 #include "notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h"
 
@@ -10,6 +12,7 @@ namespace PianoBooster {
 PianoBoosterPaintView::PianoBoosterPaintView(QQuickItem *parent)
     : mu::notation::NotationPaintView(parent)
 {
+    installEventFilter(this);
 }
 
 void PianoBoosterPaintView::zoomToPageWidth()
@@ -60,6 +63,31 @@ QRectF PianoBoosterPaintView::mapFromLogical(const QRectF &logicRect) const
         return QRectF();
     }
     return fromLogical(muse::RectF::fromQRectF(logicRect)).toQRectF();
+}
+
+QPointF PianoBoosterPaintView::mapToLogical(const QPointF &viewPoint) const
+{
+    return toLogical(muse::PointF::fromQPointF(viewPoint)).toQPointF();
+}
+
+qreal PianoBoosterPaintView::centerLogicalX() const
+{
+    return toLogical(muse::PointF(width() / 2.0, height() / 2.0)).x();
+}
+
+bool PianoBoosterPaintView::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == this) {
+        if (event->type() == QEvent::Wheel) {
+            Q_EMIT userScrolled();
+        } else if (event->type() == QEvent::MouseMove) {
+            auto *me = static_cast<QMouseEvent *>(event);
+            if (me->buttons() != Qt::NoButton) {
+                Q_EMIT userScrolled();
+            }
+        }
+    }
+    return mu::notation::NotationPaintView::eventFilter(watched, event);
 }
 
 void PianoBoosterPaintView::paint(QPainter *qp)
