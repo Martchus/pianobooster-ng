@@ -27,6 +27,7 @@
 #include "multiwindows/multiwindowsmodule.h"
 #include "network/networkmodule.h"
 #include "cloud/cloudmodule.h"
+#include "log.h"
 
 #include "braille/braillemodule.h"
 #include "engraving/engravingmodule.h"
@@ -169,18 +170,25 @@ void PianoBoosterApp::registerSoundFonts()
 
     // Try finding soundfonts from various known paths
     const auto searchPaths = QStringList{
+#ifdef PIANOBOOSTER_SOURCE_DIR
+        QStringLiteral(PIANOBOOSTER_SOURCE_DIR "/MuseScore/share/sound/MS Basic.sf3"),
+        QStringLiteral(PIANOBOOSTER_SOURCE_DIR "/MuseScore/share/sound/FluidR3Mono_GM.sf3"),
+#endif
         QCoreApplication::applicationDirPath() + QStringLiteral("/../MuseScore/share/sound/MS Basic.sf3"),
         QCoreApplication::applicationDirPath() + QStringLiteral("/share/sound/MS Basic.sf3"),
-        QStringLiteral("/run/media/devel-nvme/projects/c++/cmake/pianobooster-ng/MuseScore/share/sound/MS Basic.sf3"),
-        QStringLiteral("/run/media/devel-nvme/projects/c++/cmake/pianobooster-ng/MuseScore/share/sound/FluidR3Mono_GM.sf3")
     };
 
+    auto foundSoundFont = false;
     for (const auto &path : searchPaths) {
         if (QFile::exists(path)) {
             auto uri = muse::audio::synth::SoundFontUri::fromLocalFile(path.toStdString());
             sfc->addSoundFont(uri);
+            foundSoundFont = true;
             break;
         }
+    }
+    if (!foundSoundFont) {
+        LOGE() << "Unable to find a sound font.";
     }
 }
 
