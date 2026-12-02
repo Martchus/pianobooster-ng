@@ -1,5 +1,8 @@
 #include "conductor.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include <QDebug>
 #include <QFileInfo>
 
@@ -12,6 +15,8 @@
 #include "notation/inotationelements.h"
 #include "notation/inotationinteraction.h"
 #include "notation/inotationmidiinput.h"
+#include "notation/inotationplayback.h"
+#include "notation/imasternotation.h"
 #include "midi/midievent.h"
 
 #include "engraving/dom/score.h"
@@ -53,6 +58,7 @@ Conductor::Conductor(const muse::modularity::ContextPtr &iocCtx, QObject *parent
     , m_transposeOffset(0)
     , m_currentChordIndex(0)
 {
+    setupPlaybackListeners();
 }
 
 Conductor::~Conductor()
@@ -130,9 +136,11 @@ void Conductor::setViewMode(int mode)
             ? mu::engraving::LayoutMode::LINE
             : mu::engraving::LayoutMode::PAGE;
         notation->setViewMode(targetLayout);
+        parseScoreChords();
     }
 
     Q_EMIT viewModeChanged();
+    Q_EMIT expectedNoteChanged();
 }
 
 qreal Conductor::tempoMultiplier() const
@@ -281,6 +289,7 @@ bool Conductor::openFilePath(const QString &filePath)
 
     m_rating.reset();
     m_transposeOffset = 0;
+    setupPlaybackListeners();
     parseScoreChords();
     updateStaffStyling();
 
@@ -456,13 +465,110 @@ void Conductor::onNoteReleased(int pitch)
     }
 }
 
+void Conductor::seekToLogicalX(qreal x)
+{
+    if (m_practiceChords.empty()) {
+        return;
+    }
+
+    auto it = std::lower_bound(m_practiceChords.begin(), m_practiceChords.end(), x, [](const PracticeChord &c, double val) {
+        return c.canvasX < val;
+    });
+
+    auto targetIndex = std::size_t(0);
+    if (it == m_practiceChords.end()) {
+        targetIndex = m_practiceChords.size() - 1;
+    } else if (it == m_practiceChords.begin()) {
+        targetIndex = 0;
+    } else {
+        auto prev = it - 1;
+        if (std::abs(prev->canvasX - x) <= std::abs(it->canvasX - x)) {
+            targetIndex = static_cast<std::size_t>(std::distance(m_practiceChords.begin(), prev));
+        } else {
+            targetIndex = static_cast<std::size_t>(std::distance(m_practiceChords.begin(), it));
+        }
+    }
+
+    if (targetIndex != m_currentChordIndex) {
+        highlightCurrentNotes(false);
+        m_currentChordIndex = targetIndex;
+        highlightCurrentNotes(true);
+
+        auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
+        if (playback && !m_practiceChords[m_currentChordIndex].notePtrs.empty()) {
+            auto *note = m_practiceChords[m_currentChordIndex].notePtrs.front();
+            playback->seekElement(note, false);
+        }
+
+        Q_EMIT expectedNoteChanged();
+    }
+}
+
+void Conductor::setupPlaybackListeners()
+{
+    auto playback = ioc()->resolve<mu::playback::IPlaybackState>("playback");
+    if (!playback) {
+        return;
+    }
+
+    playback->isPlayingChanged().onReceive(this, [this](bool) {
+        Q_EMIT playingChanged();
+    }, muse::async::Asyncable::Mode::SetReplace);
+
+    playback->playbackPositionChanged().onReceive(this, [this](muse::secs_t secs) {
+        onPlaybackPositionChanged(secs);
+    }, muse::async::Asyncable::Mode::SetReplace);
+}
+
+void Conductor::onPlaybackPositionChanged(muse::secs_t secs)
+{
+    if (m_practiceChords.empty()) {
+        return;
+    }
+
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    if (!session || !session->currentNotation() || !session->currentNotation()->masterNotation()) {
+        return;
+    }
+
+    auto playback = session->currentNotation()->masterNotation()->playback();
+    if (!playback) {
+        return;
+    }
+
+    auto tick = playback->secToTick(secs);
+    auto it = std::lower_bound(m_practiceChords.begin(), m_practiceChords.end(), static_cast<int>(tick), [](const PracticeChord &c, int t) {
+        return c.tick < t;
+    });
+
+    auto targetIndex = std::size_t(0);
+    if (it == m_practiceChords.end()) {
+        targetIndex = m_practiceChords.size() - 1;
+    } else if (it == m_practiceChords.begin()) {
+        targetIndex = 0;
+    } else {
+        auto prev = it - 1;
+        if (std::abs(prev->tick - static_cast<int>(tick)) <= std::abs(it->tick - static_cast<int>(tick))) {
+            targetIndex = static_cast<std::size_t>(std::distance(m_practiceChords.begin(), prev));
+        } else {
+            targetIndex = static_cast<std::size_t>(std::distance(m_practiceChords.begin(), it));
+        }
+    }
+
+    if (targetIndex != m_currentChordIndex) {
+        highlightCurrentNotes(false);
+        m_currentChordIndex = targetIndex;
+        highlightCurrentNotes(true);
+        Q_EMIT expectedNoteChanged();
+    }
+}
+
 void Conductor::parseScoreChords()
 {
     m_practiceChords.clear();
     m_currentChordIndex = 0;
 
     auto *score = currentScore();
-    qWarning() << "=== Conductor::parseScoreChords currentScore ===" << score;
     if (!score) {
         return;
     }
@@ -470,13 +576,10 @@ void Conductor::parseScoreChords()
     auto totalNotes = int(0);
 
     for (auto *m = score->firstMeasure(); m; m = m->nextMeasure()) {
-        for (auto *s = m->first(); s; s = s->next()) {
-            if (!s->isChordRest()) {
-                continue;
-            }
-
+        for (auto *s = m->first(mu::engraving::SegmentType::ChordRest); s; s = s->next(mu::engraving::SegmentType::ChordRest)) {
             auto chordItem = PracticeChord();
             chordItem.tick = s->tick().ticks();
+            chordItem.canvasX = s->canvasPos().x();
 
             for (auto staffIdx = mu::engraving::staff_idx_t(0); staffIdx < score->nstaves(); ++staffIdx) {
                 for (auto voice = std::size_t(0); voice < mu::engraving::VOICES; ++voice) {
@@ -500,7 +603,6 @@ void Conductor::parseScoreChords()
         }
     }
 
-    qWarning() << "=== parseScoreChords parsed chords ===" << m_practiceChords.size() << "totalNotes:" << totalNotes;
     m_rating.reset();
     m_rating.addTotalNotes(totalNotes);
     highlightCurrentNotes(true);
