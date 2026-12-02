@@ -1,5 +1,8 @@
 #include "./pianoboosterapp.h"
 
+#include "resources/config.h"
+#include "resources/qtconfig.h"
+
 #include <c++utilities/application/argumentparser.h>
 #include <c++utilities/application/commandlineutils.h>
 #include <c++utilities/io/ansiescapecodes.h>
@@ -15,8 +18,9 @@
 #include <iostream>
 #include <memory>
 
-#include "resources/config.h"
-#include "resources/qtconfig.h"
+// import static plugins
+#include <QtPlugin>
+ENABLE_QT_RESOURCES_OF_STATIC_DEPENDENCIES
 
 CPP_UTILITIES_MAIN_EXPORT int main(int argc, char *argv[])
 {
@@ -29,9 +33,9 @@ CPP_UTILITIES_MAIN_EXPORT int main(int argc, char *argv[])
     auto parser = CppUtilities::ArgumentParser();
     auto qtConfigArgs = QT_CONFIG_ARGUMENTS();
     auto &quickGuiArg = qtConfigArgs.qtQuickGuiArg();
-    quickGuiArg.setFlags(CppUtilities::Argument::Flags::Implicit | CppUtilities::Argument::Flags::Combinable);
+    quickGuiArg.setFlags(CppUtilities::Argument::Flags::Implicit | CppUtilities::Argument::Flags::Combinable, true);
 
-    auto fileArg = CppUtilities::Argument("file", '\0', "Score or MIDI file to open");
+    auto fileArg = CppUtilities::Argument("file", 'f', "Score or MIDI file to open");
     fileArg.setRequiredValueCount(1);
     fileArg.setFlags(CppUtilities::Argument::Flags::Combinable);
 
