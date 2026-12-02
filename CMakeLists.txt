@@ -32,6 +32,20 @@ if (QT_MAJOR_VERSION EQUAL 5)
     option(MUE_COMPILE_QT5_COMPAT "Build with Qt5" ON)
 endif ()
 
+# disable features of MuseScore not needed by pianobooster by default
+option(MUSE_MODULE_AUDIO_EXPORT "Build audio export module" OFF)
+option(MUSE_MODULE_CLOUD "Build cloud module" OFF)
+option(MUSE_MODULE_CLOUD_API "Build cloud API module" OFF)
+option(MUSE_MODULE_CLOUD_MUSESCORECOM "Build cloud MuseScore.com module" OFF)
+option(MUSE_MODULE_CLOUD_QML "Build cloud QML module" OFF)
+option(MUSE_MODULE_CLOUD_TESTS "Build cloud tests module" OFF)
+option(MUE_BUILD_PROJECT_QML "Build project QML module" OFF)
+option(MUE_BUILD_PROJECT_TESTS "Build project tests module" OFF)
+option(MUE_BUILD_APPSHELL_MODULE "Build appshell module" OFF)
+option(MUE_BUILD_APPSHELL_QML "Build appshell QML module" OFF)
+option(MUE_BUILD_APP "Build the main application" OFF)
+option(MUE_BUILD_IMPEXP_MNX_MODULE "Build importexport mnx module" OFF)
+
 # add subdirectories
 add_subdirectory(MuseScore)
 add_subdirectory(app)
