@@ -54,7 +54,7 @@ Conductor::Conductor(const muse::modularity::ContextPtr &iocCtx, QObject *parent
     , muse::Contextable(iocCtx)
     , m_playMode(FollowYou)
     , m_practiceHand(BothHands)
-    , m_viewMode(PageMode)
+    , m_viewMode(LineMode)
     , m_transposeOffset(0)
     , m_currentChordIndex(0)
 {
