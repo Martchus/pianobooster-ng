@@ -72,6 +72,8 @@ qt_add_qml_module(
 set(MUSESCORE_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../MuseScore")
 set(MUSESCORE_BIN_DIR "${CMAKE_CURRENT_BINARY_DIR}/../MuseScore")
 
+target_compile_definitions(${META_TARGET_NAME} PRIVATE PIANOBOOSTER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+
 target_include_directories(
     ${META_TARGET_NAME}
     SYSTEM
