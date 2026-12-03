@@ -198,9 +198,19 @@ ApplicationWindow {
                         }
                     }
                     function onExpectedNoteChanged() {
-                        if (conductor && conductor.viewMode === 1 && conductor.hasScore && !conductor.isPlaying) {
-                            notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
+                        if (conductor && conductor.hasScore) {
+                            if (conductor.viewMode === 1) {
+                                if (conductor.playMode === 1 || !conductor.isPlaying) {
+                                    notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
+                                }
+                            } else {
+                                notationView.ensureLogicalRectVisible(conductor.currentChordLogicalRect);
+                            }
                         }
+                        notationView.update();
+                    }
+                    function onNoteMatched() {
+                        notationView.update();
                     }
                 }
 
