@@ -58,7 +58,12 @@ Conductor::Conductor(const muse::modularity::ContextPtr &iocCtx, QObject *parent
     , m_transposeOffset(0)
     , m_currentChordIndex(0)
     , m_waitingForPlayer(false)
+    , m_pendingTempoMultiplier(1.0)
 {
+    m_tempoDebounceTimer.setSingleShot(true);
+    connect(&m_tempoDebounceTimer, &QTimer::timeout, this, [this]() {
+        applyTempoMultiplier();
+    });
     setupPlaybackListeners();
 }
 
@@ -153,15 +158,38 @@ void Conductor::setViewMode(int mode)
 
 qreal Conductor::tempoMultiplier() const
 {
+    if (m_tempoDebounceTimer.isActive()) {
+        return m_pendingTempoMultiplier;
+    }
     auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
     return playback ? playback->tempoMultiplier() : 1.0;
 }
 
 void Conductor::setTempoMultiplier(qreal multiplier)
 {
+    if (multiplier <= 0.0 || std::isnan(multiplier)) {
+        return;
+    }
+    if (std::abs(tempoMultiplier() - multiplier) < 0.005) {
+        return;
+    }
+
+    m_pendingTempoMultiplier = static_cast<double>(multiplier);
+
+    if (isPlaying()) {
+        m_tempoDebounceTimer.start(150);
+        Q_EMIT tempoMultiplierChanged();
+    } else {
+        applyTempoMultiplier();
+    }
+}
+
+void Conductor::applyTempoMultiplier()
+{
+    m_tempoDebounceTimer.stop();
     auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
     if (playback) {
-        playback->setTempoMultiplier(static_cast<double>(multiplier));
+        playback->setTempoMultiplier(m_pendingTempoMultiplier);
         Q_EMIT tempoMultiplierChanged();
     }
 }

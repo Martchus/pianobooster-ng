@@ -10,6 +10,7 @@
 #include <QObject>
 #include <QRectF>
 #include <QString>
+#include <QTimer>
 #include <QUrl>
 #include <vector>
 
@@ -131,6 +132,7 @@ private:
     void highlightCurrentNotes(bool active);
     void setupPlaybackListeners();
     void onPlaybackPositionChanged(muse::secs_t secs);
+    void applyTempoMultiplier();
     mu::engraving::Score *currentScore() const;
     muse::modularity::ModulesContextIoC *ioc() const
     {
@@ -146,6 +148,8 @@ private:
     std::vector<PracticeChord> m_practiceChords;
     std::size_t m_currentChordIndex;
     bool m_waitingForPlayer;
+    QTimer m_tempoDebounceTimer;
+    double m_pendingTempoMultiplier;
 };
 
 } // namespace PianoBooster
