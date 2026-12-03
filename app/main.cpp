@@ -15,7 +15,6 @@
 #include <QQuickWindow>
 
 #include <cstdlib>
-#include <iostream>
 #include <memory>
 
 // import static plugins
@@ -46,9 +45,6 @@ CPP_UTILITIES_MAIN_EXPORT int main(int argc, char *argv[])
     if (parser.helpArg().isPresent()) {
         return EXIT_SUCCESS;
     }
-
-    qputenv("QT_STYLE_OVERRIDE", "Fusion");
-    qputenv("QML_DISABLE_DISK_CACHE", "true");
 
     SET_QT_APPLICATION_INFO;
     auto qapp = QApplication(argc, const_cast<char **>(argv));

@@ -73,6 +73,32 @@ qt_add_qml_module(
 
 set(MUSESCORE_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../MuseScore")
 set(MUSESCORE_BIN_DIR "${CMAKE_CURRENT_BINARY_DIR}/../MuseScore")
+set(MUSESCORE_APP_CONFIG_DIR "${MUSESCORE_SRC_DIR}/src/app/configs")
+
+# MuseScore normally embeds these via its AppShell resources. Include them here so the theme palette and other configs are available.
+qt_add_resources(${META_TARGET_NAME} "pianobooster_app_configs"
+    PREFIX
+    "/configs"
+    BASE
+    "${MUSESCORE_APP_CONFIG_DIR}"
+    FILES
+    "${MUSESCORE_APP_CONFIG_DIR}/dark.cfg"
+    "${MUSESCORE_APP_CONFIG_DIR}/high_contrast_black.cfg"
+    "${MUSESCORE_APP_CONFIG_DIR}/high_contrast_white.cfg"
+    "${MUSESCORE_APP_CONFIG_DIR}/languages.cfg"
+    "${MUSESCORE_APP_CONFIG_DIR}/learn.cfg"
+    "${MUSESCORE_APP_CONFIG_DIR}/light.cfg"
+    "${MUSESCORE_APP_CONFIG_DIR}/shortcuts.cfg"
+    "${MUSESCORE_APP_CONFIG_DIR}/ui.cfg"
+    "${MUSESCORE_APP_CONFIG_DIR}/update.cfg"
+    "${MUSESCORE_APP_CONFIG_DIR}/user_agent.cfg"
+    "${MUSESCORE_APP_CONFIG_DIR}/workspaces.cfg"
+    "${MUSESCORE_APP_CONFIG_DIR}/data/shortcuts.xml"
+    "${MUSESCORE_APP_CONFIG_DIR}/data/shortcuts_mac.xml"
+    "${MUSESCORE_APP_CONFIG_DIR}/data/shortcuts_azerty.xml"
+    "${MUSESCORE_APP_CONFIG_DIR}/data/shortcuts.json"
+    "${MUSESCORE_APP_CONFIG_DIR}/data/shortcuts_mac.json"
+    "${MUSESCORE_APP_CONFIG_DIR}/data/shortcuts_azerty.json")
 
 target_compile_definitions(${META_TARGET_NAME} PRIVATE PIANOBOOSTER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
 

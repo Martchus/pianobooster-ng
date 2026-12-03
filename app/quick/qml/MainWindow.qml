@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import MuseScore.NotationScene 1.0
 
 ApplicationWindow {
@@ -22,7 +21,7 @@ ApplicationWindow {
             ToolButton {
                 text: "Open File"
                 icon.name: "document-open"
-                onClicked: fileDialog.open()
+                onClicked: conductor.showOpenFileDialog()
             }
 
             ToolSeparator {}
@@ -151,48 +150,48 @@ ApplicationWindow {
         anchors.fill: parent
         spacing: 0
 
-        RowLayout {
+        ToolBar {
             Layout.fillWidth: true
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
-            Layout.topMargin: 4
-            Layout.bottomMargin: 4
-            spacing: 8
 
-            Label {
-                text: "MIDI In:"
-            }
+            RowLayout {
+                anchors.fill: parent
+                spacing: 8
 
-            ComboBox {
-                id: midiCombo
-                Layout.preferredWidth: 220
-                model: midiManager ? midiManager.availableDevices : []
-                currentIndex: midiManager && midiManager.currentDevice.length > 0
-                              ? model.indexOf(midiManager.currentDevice)
-                              : 0
-                onActivated: function(index) {
-                    if (midiManager) midiManager.connectDeviceByIndex(index);
+                Label {
+                    text: "MIDI In:"
                 }
-            }
 
-            Label {
-                text: "MIDI Out:"
-            }
-
-            ComboBox {
-                id: midiOutCombo
-                Layout.preferredWidth: 220
-                model: midiManager ? midiManager.availableOutputDevices : []
-                currentIndex: midiManager && midiManager.currentOutputDevice.length > 0
-                              ? model.indexOf(midiManager.currentOutputDevice)
-                              : 0
-                onActivated: function(index) {
-                    if (midiManager) midiManager.connectOutputDeviceByIndex(index);
+                ComboBox {
+                    id: midiCombo
+                    Layout.preferredWidth: 220
+                    model: midiManager ? midiManager.availableDevices : []
+                    currentIndex: midiManager && midiManager.currentDevice.length > 0
+                                  ? model.indexOf(midiManager.currentDevice)
+                                  : 0
+                    onActivated: function(index) {
+                        if (midiManager) midiManager.connectDeviceByIndex(index);
+                    }
                 }
-            }
 
-            Item {
-                Layout.fillWidth: true
+                Label {
+                    text: "MIDI Out:"
+                }
+
+                ComboBox {
+                    id: midiOutCombo
+                    Layout.preferredWidth: 220
+                    model: midiManager ? midiManager.availableOutputDevices : []
+                    currentIndex: midiManager && midiManager.currentOutputDevice.length > 0
+                                  ? model.indexOf(midiManager.currentOutputDevice)
+                                  : 0
+                    onActivated: function(index) {
+                        if (midiManager) midiManager.connectOutputDeviceByIndex(index);
+                    }
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
             }
         }
 
@@ -618,23 +617,6 @@ ApplicationWindow {
                         }
                     }
                 }
-            }
-        }
-    }
-
-    FileDialog {
-        id: fileDialog
-        title: "Select Score or MIDI file"
-        nameFilters: [
-            "Music files (*.mid *.midi *.mscz *.mscx *.musicxml *.mxl)",
-            "MIDI files (*.mid *.midi)",
-            "MuseScore files (*.mscz *.mscx)",
-            "MusicXML files (*.musicxml *.mxl)",
-            "All files (*)"
-        ]
-        onAccepted: {
-            if (conductor) {
-                conductor.openFile(fileDialog.selectedFile);
             }
         }
     }

@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include <QDebug>
+#include <QFileDialog>
 #include <QFileInfo>
 
 #include "project/inotationproject.h"
@@ -448,6 +449,20 @@ bool Conductor::openFilePath(const QString &filePath)
     Q_EMIT expectedNoteChanged();
     Q_EMIT transposeOffsetChanged();
     return true;
+}
+
+void Conductor::showOpenFileDialog()
+{
+    const auto filter = QStringLiteral(
+        "Music files (*.mid *.midi *.mscz *.mscx *.musicxml *.mxl);;"
+        "MIDI files (*.mid *.midi);;"
+        "MuseScore files (*.mscz *.mscx);;"
+        "MusicXML files (*.musicxml *.mxl);;"
+        "All files (*)");
+    const auto filePath = QFileDialog::getOpenFileName(nullptr, QStringLiteral("Select Score or MIDI file"), QString(), filter);
+    if (!filePath.isEmpty()) {
+        openFilePath(filePath);
+    }
 }
 
 void Conductor::play()
