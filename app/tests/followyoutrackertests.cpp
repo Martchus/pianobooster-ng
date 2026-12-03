@@ -1,0 +1,281 @@
+#include "../followyoutracker.h"
+
+#include <QtTest/QtTest>
+
+using namespace PianoBooster;
+
+namespace {
+
+FollowYouTracker::Chord makeChord(int tick, std::initializer_list<int> pitches, std::initializer_list<int> staffIndices)
+{
+    auto chord = FollowYouTracker::Chord();
+    chord.tick = tick;
+    chord.pitches.assign(pitches);
+    chord.staffIndices.assign(staffIndices);
+    return chord;
+}
+
+FollowYouTracker::TimingWindow makeWindow(int beforeTicks, int afterTicks)
+{
+    auto window = FollowYouTracker::TimingWindow();
+    window.beforeTicks = beforeTicks;
+    window.afterTicks = afterTicks;
+    return window;
+}
+
+} // namespace
+
+class FollowYouTrackerTests : public QObject {
+    Q_OBJECT
+
+private Q_SLOTS:
+    void testWindowBoundaries_data();
+    void testWindowBoundaries();
+    void testEarlyInputOutsideWindowIsRejected();
+    void testLateInputOutsideWindowIsRejected();
+    void testPauseBoundary_data();
+    void testPauseBoundary();
+    void testWaitingAcceptsInputOutsideWindowAndRequestsResume();
+    void testClearedWaitingStateStopsAcceptingLateInput();
+    void testContinuousPlaybackDoesNotRequirePausing();
+    void testFutureNoteIsNotCreditedEarly();
+    void testMultipleNotesInChord();
+    void testChordsWithoutRequiredNotesAreSkipped_data();
+    void testChordsWithoutRequiredNotesAreSkipped();
+    void testSeekResetsTargetChordProgress();
+};
+
+void FollowYouTrackerTests::testWindowBoundaries_data()
+{
+    QTest::addColumn<int>("playbackTick");
+    QTest::addColumn<bool>("expectedMatch");
+
+    QTest::newRow("well before window") << 899 << false;
+    QTest::newRow("at start of window") << 900 << true;
+    QTest::newRow("at chord tick") << 1000 << true;
+    QTest::newRow("at end of window") << 1100 << true;
+    QTest::newRow("well after window") << 1101 << false;
+}
+
+void FollowYouTrackerTests::testWindowBoundaries()
+{
+    QFETCH(int, playbackTick);
+    QFETCH(bool, expectedMatch);
+
+    auto tracker = FollowYouTracker();
+    tracker.setChords({ makeChord(1000, { 60 }, { 0 }), makeChord(2000, { 62 }, { 0 }) });
+    const auto window = makeWindow(100, 100);
+
+    const auto result = tracker.onNotePlayed(60, playbackTick, window);
+    QCOMPARE(result.matched, expectedMatch);
+    QCOMPARE(tracker.currentChordIndex(), result.matched ? std::size_t(1) : std::size_t(0));
+}
+
+void FollowYouTrackerTests::testEarlyInputOutsideWindowIsRejected()
+{
+    auto tracker = FollowYouTracker();
+    tracker.setChords({ makeChord(1000, { 60 }, { 0 }), makeChord(2000, { 62 }, { 0 }) });
+    const auto window = makeWindow(100, 100);
+
+    const auto result = tracker.onNotePlayed(62, 1800, window);
+    QVERIFY(!result.matched);
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(0));
+    QCOMPARE(tracker.expectedNotes(), std::vector<int>({ 60 }));
+}
+
+void FollowYouTrackerTests::testLateInputOutsideWindowIsRejected()
+{
+    auto tracker = FollowYouTracker();
+    tracker.setChords({ makeChord(1000, { 60 }, { 0 }), makeChord(2000, { 62 }, { 0 }) });
+    const auto window = makeWindow(100, 100);
+
+    const auto result = tracker.onNotePlayed(60, 1101, window);
+    QVERIFY(!result.matched);
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(0));
+}
+
+void FollowYouTrackerTests::testPauseBoundary_data()
+{
+    QTest::addColumn<int>("playbackTick");
+    QTest::addColumn<bool>("expectedWaiting");
+
+    QTest::newRow("before chord") << 900 << false;
+    QTest::newRow("at chord tick") << 1000 << false;
+    QTest::newRow("at end of after window") << 1100 << false;
+    QTest::newRow("one tick after window") << 1101 << true;
+}
+
+void FollowYouTrackerTests::testPauseBoundary()
+{
+    QFETCH(int, playbackTick);
+    QFETCH(bool, expectedWaiting);
+
+    auto tracker = FollowYouTracker();
+    tracker.setChords({ makeChord(1000, { 60 }, { 0 }), makeChord(2000, { 62 }, { 0 }) });
+    const auto result = tracker.updatePlaybackPosition(playbackTick, makeWindow(100, 100));
+
+    QCOMPARE(tracker.isWaitingForPlayer(), expectedWaiting);
+    QCOMPARE(result.startedWaitingForPlayer, expectedWaiting);
+}
+
+void FollowYouTrackerTests::testWaitingAcceptsInputOutsideWindowAndRequestsResume()
+{
+    auto tracker = FollowYouTracker();
+    tracker.setChords({ makeChord(1000, { 60 }, { 0 }), makeChord(2000, { 62 }, { 0 }) });
+    const auto window = makeWindow(100, 100);
+
+    const auto update = tracker.updatePlaybackPosition(1101, window);
+    QVERIFY(update.startedWaitingForPlayer);
+    QVERIFY(tracker.isWaitingForPlayer());
+
+    const auto result = tracker.onNotePlayed(60, 1500, window);
+    QVERIFY(result.matched);
+    QVERIFY(result.chordCompleted);
+    QVERIFY(result.resumePlayback);
+    QVERIFY(!tracker.isWaitingForPlayer());
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(1));
+}
+
+void FollowYouTrackerTests::testClearedWaitingStateStopsAcceptingLateInput()
+{
+    auto tracker = FollowYouTracker();
+    tracker.setChords({ makeChord(1000, { 60 }, { 0 }), makeChord(2000, { 62 }, { 0 }) });
+    const auto window = makeWindow(100, 100);
+
+    tracker.updatePlaybackPosition(1101, window);
+    QVERIFY(tracker.isWaitingForPlayer());
+    tracker.clearWaitingForPlayer();
+    QVERIFY(!tracker.isWaitingForPlayer());
+
+    const auto result = tracker.onNotePlayed(60, 1500, window);
+    QVERIFY(!result.matched);
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(0));
+}
+
+void FollowYouTrackerTests::testContinuousPlaybackDoesNotRequirePausing()
+{
+    auto tracker = FollowYouTracker();
+    tracker.setChords({
+        makeChord(0, { 60 }, { 0 }),
+        makeChord(1000, { 62 }, { 0 }),
+        makeChord(2000, { 64 }, { 0 }),
+    });
+    const auto window = makeWindow(100, 100);
+
+    const auto updateTicks = std::vector<int>({ 0, 500, 900, 1000, 1100, 1500, 1900, 2000, 2100, 2500 });
+    const auto noteTicks = std::vector<int>({ 0, 900, 1900 });
+    const auto pitches = std::vector<int>({ 60, 62, 64 });
+
+    auto noteIndex = std::size_t(0);
+    for (const auto tick : updateTicks) {
+        const auto update = tracker.updatePlaybackPosition(tick, window);
+        QVERIFY(!update.startedWaitingForPlayer);
+        QVERIFY(!tracker.isWaitingForPlayer());
+
+        if (noteIndex < noteTicks.size() && noteTicks[noteIndex] == tick) {
+            const auto result = tracker.onNotePlayed(pitches[noteIndex], tick, window);
+            QVERIFY(result.matched);
+            QVERIFY(result.chordCompleted);
+            QVERIFY(!result.resumePlayback);
+            QVERIFY(!tracker.isWaitingForPlayer());
+            ++noteIndex;
+        }
+    }
+
+    QCOMPARE(noteIndex, pitches.size());
+    QVERIFY(tracker.expectedNotes().empty());
+}
+
+void FollowYouTrackerTests::testFutureNoteIsNotCreditedEarly()
+{
+    auto tracker = FollowYouTracker();
+    tracker.setChords({ makeChord(1000, { 60 }, { 0 }), makeChord(2000, { 62 }, { 0 }) });
+    const auto window = makeWindow(100, 100);
+
+    const auto futureResult = tracker.onNotePlayed(62, 1900, window);
+    QVERIFY(!futureResult.matched);
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(0));
+
+    const auto currentResult = tracker.onNotePlayed(60, 1000, window);
+    QVERIFY(currentResult.matched);
+    QVERIFY(currentResult.chordCompleted);
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(1));
+    QCOMPARE(tracker.expectedNotes(), std::vector<int>({ 62 }));
+}
+
+void FollowYouTrackerTests::testMultipleNotesInChord()
+{
+    auto tracker = FollowYouTracker();
+    tracker.setChords({ makeChord(1000, { 60, 64 }, { 0, 0 }), makeChord(2000, { 67 }, { 0 }) });
+    const auto window = makeWindow(100, 100);
+
+    const auto first = tracker.onNotePlayed(60, 1000, window);
+    QVERIFY(first.matched);
+    QVERIFY(!first.chordCompleted);
+    QCOMPARE(tracker.expectedNotes(), std::vector<int>({ 64 }));
+
+    tracker.updatePlaybackPosition(1101, window);
+    QVERIFY(tracker.isWaitingForPlayer());
+
+    const auto second = tracker.onNotePlayed(64, 1500, window);
+    QVERIFY(second.matched);
+    QVERIFY(second.chordCompleted);
+    QVERIFY(second.resumePlayback);
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(1));
+}
+
+void FollowYouTrackerTests::testChordsWithoutRequiredNotesAreSkipped_data()
+{
+    QTest::addColumn<int>("hand");
+    QTest::addColumn<int>("firstPitch");
+    QTest::addColumn<int>("firstStaff");
+    QTest::addColumn<int>("secondPitch");
+    QTest::addColumn<int>("secondStaff");
+    QTest::addColumn<int>("expectedPitch");
+    QTest::addColumn<int>("expectedIndex");
+
+    QTest::newRow("right hand skips left-hand-only chord")
+        << static_cast<int>(FollowYouTracker::Hand::Right) << 48 << 1 << 60 << 0 << 60 << 1;
+    QTest::newRow("left hand skips right-hand-only chord")
+        << static_cast<int>(FollowYouTracker::Hand::Left) << 60 << 0 << 48 << 1 << 48 << 1;
+    QTest::newRow("both hands uses first chord")
+        << static_cast<int>(FollowYouTracker::Hand::Both) << 60 << 0 << 48 << 1 << 60 << 0;
+}
+
+void FollowYouTrackerTests::testChordsWithoutRequiredNotesAreSkipped()
+{
+    QFETCH(int, hand);
+    QFETCH(int, firstPitch);
+    QFETCH(int, firstStaff);
+    QFETCH(int, secondPitch);
+    QFETCH(int, secondStaff);
+    QFETCH(int, expectedPitch);
+    QFETCH(int, expectedIndex);
+
+    auto tracker = FollowYouTracker();
+    tracker.setChords({
+        makeChord(1000, { firstPitch }, { firstStaff }),
+        makeChord(2000, { secondPitch }, { secondStaff }),
+    });
+    tracker.setHand(static_cast<FollowYouTracker::Hand>(hand));
+
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(expectedIndex));
+    QCOMPARE(tracker.expectedNotes(), std::vector<int>({ expectedPitch }));
+}
+
+void FollowYouTrackerTests::testSeekResetsTargetChordProgress()
+{
+    auto tracker = FollowYouTracker();
+    tracker.setChords({ makeChord(1000, { 60 }, { 0 }), makeChord(2000, { 62 }, { 0 }) });
+    const auto window = makeWindow(100, 100);
+
+    tracker.onNotePlayed(60, 1000, window);
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(1));
+
+    tracker.seekToChord(0);
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(0));
+    QCOMPARE(tracker.expectedNotes(), std::vector<int>({ 60 }));
+}
+
+QTEST_MAIN(FollowYouTrackerTests)
+#include "followyoutrackertests.moc"

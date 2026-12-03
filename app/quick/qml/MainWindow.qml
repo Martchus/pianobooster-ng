@@ -200,7 +200,7 @@ ApplicationWindow {
                     function onExpectedNoteChanged() {
                         if (conductor && conductor.hasScore) {
                             if (conductor.viewMode === 1) {
-                                if (conductor.playMode === 1 || !conductor.isPlaying) {
+                                if (!conductor.isPlaying) {
                                     notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
                                 }
                             } else {

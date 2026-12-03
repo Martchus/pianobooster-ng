@@ -1,0 +1,202 @@
+#include "followyoutracker.h"
+
+#include <algorithm>
+
+namespace PianoBooster {
+
+void FollowYouTracker::setChords(std::vector<Chord> chords)
+{
+    m_chords = std::move(chords);
+    reset();
+}
+
+void FollowYouTracker::setHand(Hand hand)
+{
+    m_hand = hand;
+    advancePastCompletedChords();
+}
+
+void FollowYouTracker::reset()
+{
+    m_currentChordIndex = 0;
+    m_waitingForPlayer = false;
+    for (auto &chord : m_chords) {
+        chord.matchedNotes.assign(chord.pitches.size(), false);
+        chord.completed = false;
+    }
+    advancePastCompletedChords();
+}
+
+void FollowYouTracker::seekToChord(std::size_t chordIndex)
+{
+    if (chordIndex >= m_chords.size()) {
+        return;
+    }
+    m_waitingForPlayer = false;
+    m_currentChordIndex = chordIndex;
+    auto &chord = m_chords[m_currentChordIndex];
+    chord.matchedNotes.assign(chord.pitches.size(), false);
+    chord.completed = false;
+    advancePastCompletedChords();
+}
+
+std::size_t FollowYouTracker::currentChordIndex() const
+{
+    return m_currentChordIndex;
+}
+
+const FollowYouTracker::Chord *FollowYouTracker::currentChord() const
+{
+    return m_currentChordIndex < m_chords.size() ? &m_chords[m_currentChordIndex] : nullptr;
+}
+
+std::vector<int> FollowYouTracker::expectedNotes() const
+{
+    auto result = std::vector<int>();
+    const auto *chord = currentChord();
+    if (!chord) {
+        return result;
+    }
+
+    for (auto i = std::size_t(0); i < chord->pitches.size(); ++i) {
+        if (!isNoteRequired(*chord, i)) {
+            continue;
+        }
+        if (i < chord->matchedNotes.size() && chord->matchedNotes[i]) {
+            continue;
+        }
+        if (std::find(result.begin(), result.end(), chord->pitches[i]) == result.end()) {
+            result.push_back(chord->pitches[i]);
+        }
+    }
+    return result;
+}
+
+bool FollowYouTracker::isWaitingForPlayer() const
+{
+    return m_waitingForPlayer;
+}
+
+void FollowYouTracker::clearWaitingForPlayer()
+{
+    m_waitingForPlayer = false;
+}
+
+FollowYouTracker::PlaybackUpdate FollowYouTracker::updatePlaybackPosition(int tick, const TimingWindow &window)
+{
+    auto result = PlaybackUpdate();
+    const auto previousIndex = m_currentChordIndex;
+    advancePastCompletedChords();
+    result.currentChordChanged = previousIndex != m_currentChordIndex;
+
+    if (m_currentChordIndex >= m_chords.size()) {
+        m_waitingForPlayer = false;
+        return result;
+    }
+
+    const auto &chord = m_chords[m_currentChordIndex];
+    if (!m_waitingForPlayer && tick > chord.tick + window.afterTicks) {
+        m_waitingForPlayer = true;
+        result.startedWaitingForPlayer = true;
+    }
+    return result;
+}
+
+FollowYouTracker::NoteResult FollowYouTracker::onNotePlayed(int pitch, int tick, const TimingWindow &window)
+{
+    auto result = NoteResult();
+    const auto previousIndex = m_currentChordIndex;
+    advancePastCompletedChords();
+    result.currentChordChanged = previousIndex != m_currentChordIndex;
+
+    if (m_currentChordIndex >= m_chords.size()) {
+        return result;
+    }
+
+    auto &chord = m_chords[m_currentChordIndex];
+    const auto isInWindow = tick >= chord.tick - window.beforeTicks && tick <= chord.tick + window.afterTicks;
+    if (!m_waitingForPlayer && !isInWindow) {
+        return result;
+    }
+
+    for (auto i = std::size_t(0); i < chord.pitches.size(); ++i) {
+        if (!isNoteRequired(chord, i) || (i < chord.matchedNotes.size() && chord.matchedNotes[i])) {
+            continue;
+        }
+        if (chord.pitches[i] != pitch) {
+            continue;
+        }
+        chord.matchedNotes[i] = true;
+        result.matched = true;
+        result.chordIndex = m_currentChordIndex;
+        result.noteIndex = i;
+        break;
+    }
+    if (!result.matched) {
+        return result;
+    }
+
+    if (chordIsComplete(chord)) {
+        chord.completed = true;
+        result.chordCompleted = true;
+        result.resumePlayback = m_waitingForPlayer;
+        m_waitingForPlayer = false;
+
+        const auto completedIndex = m_currentChordIndex;
+        advancePastCompletedChords();
+        result.currentChordChanged = result.currentChordChanged || completedIndex != m_currentChordIndex;
+    }
+    return result;
+}
+
+bool FollowYouTracker::hasRequiredNotes(const Chord &chord) const
+{
+    for (auto i = std::size_t(0); i < chord.staffIndices.size(); ++i) {
+        if (isNoteRequired(chord, i)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool FollowYouTracker::isNoteRequired(const Chord &chord, std::size_t noteIndex) const
+{
+    if (noteIndex >= chord.staffIndices.size()) {
+        return false;
+    }
+    switch (m_hand) {
+    case Hand::Both:
+        return true;
+    case Hand::Right:
+        return chord.staffIndices[noteIndex] == 0;
+    case Hand::Left:
+        return chord.staffIndices[noteIndex] != 0;
+    }
+    return false;
+}
+
+bool FollowYouTracker::chordIsComplete(const Chord &chord) const
+{
+    for (auto i = std::size_t(0); i < chord.pitches.size(); ++i) {
+        if (!isNoteRequired(chord, i)) {
+            continue;
+        }
+        if (i >= chord.matchedNotes.size() || !chord.matchedNotes[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void FollowYouTracker::advancePastCompletedChords()
+{
+    while (m_currentChordIndex < m_chords.size()) {
+        const auto &chord = m_chords[m_currentChordIndex];
+        if (hasRequiredNotes(chord) && !chord.completed) {
+            break;
+        }
+        ++m_currentChordIndex;
+    }
+}
+
+} // namespace PianoBooster

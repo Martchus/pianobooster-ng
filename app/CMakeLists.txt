@@ -11,6 +11,7 @@ set(META_HAS_WIDGETS_GUI ON)
 set(HEADER_FILES
     pianoboosterapp.h
     conductor.h
+    followyoutracker.h
     midimanager.h
     rating.h
     alsaworkaround.h
@@ -20,6 +21,7 @@ set(SRC_FILES
     main.cpp
     pianoboosterapp.cpp
     conductor.cpp
+    followyoutracker.cpp
     midimanager.cpp
     rating.cpp
     alsaworkaround.cpp
@@ -134,6 +136,10 @@ if (BUILD_TESTING)
     qt_add_executable(ratingtests tests/ratingtests.cpp rating.cpp rating.h)
     target_link_libraries(ratingtests PRIVATE Qt6::Core ${TEST_LIBS} Qt6::Gui)
     add_test(NAME ratingtests COMMAND ratingtests)
+
+    qt_add_executable(followyoutrackertests tests/followyoutrackertests.cpp followyoutracker.cpp followyoutracker.h)
+    target_link_libraries(followyoutrackertests PRIVATE Qt6::Core ${TEST_LIBS} Qt6::Gui)
+    add_test(NAME followyoutrackertests COMMAND followyoutrackertests)
 endif ()
 
 

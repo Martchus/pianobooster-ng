@@ -1,6 +1,7 @@
 #ifndef PIANOBOOSTER_CONDUCTOR_H
 #define PIANOBOOSTER_CONDUCTOR_H
 
+#include "./followyoutracker.h"
 #include "./mscorecompat.h"
 #include "./rating.h"
 
@@ -128,13 +129,16 @@ private:
 
     void parseScoreChords();
     void updateStaffStyling();
-    void advancePracticeChord();
     void highlightCurrentNotes(bool active);
     void setupPlaybackListeners();
     void onPlaybackPositionChanged(muse::secs_t secs);
     void applyTempoMultiplier();
     bool hasRequiredNotes(const PracticeChord &chord) const;
     int countPracticeNotes() const;
+    std::size_t activeChordIndex() const;
+    bool currentPlaybackContext(int &tick, FollowYouTracker::TimingWindow &window) const;
+    void syncFollowYouToPlayback();
+    void handleFollowYouNotePlayed(int pitch);
     mu::engraving::Score *currentScore() const;
     muse::modularity::ModulesContextIoC *ioc() const
     {
@@ -148,8 +152,8 @@ private:
     int m_transposeOffset;
     QString m_scoreTitle;
     std::vector<PracticeChord> m_practiceChords;
+    FollowYouTracker m_followYou;
     std::size_t m_currentChordIndex;
-    bool m_waitingForPlayer;
     QTimer m_tempoDebounceTimer;
     double m_pendingTempoMultiplier;
 };

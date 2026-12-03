@@ -34,6 +34,38 @@ namespace PianoBooster {
 
 namespace {
 
+// Allow input slightly before/after a note without interrupting continuous playback.
+constexpr auto followYouTimingWindowSeconds = 0.2;
+
+FollowYouTracker::Hand followYouHand(Conductor::PracticeHand hand)
+{
+    switch (hand) {
+    case Conductor::RightHand:
+        return FollowYouTracker::Hand::Right;
+    case Conductor::LeftHand:
+        return FollowYouTracker::Hand::Left;
+    case Conductor::BothHands:
+        break;
+    }
+    return FollowYouTracker::Hand::Both;
+}
+
+struct PlaybackTiming {
+    int tick = 0;
+    FollowYouTracker::TimingWindow window;
+};
+
+PlaybackTiming playbackTimingFor(const mu::notation::INotationPlayback &playback, muse::secs_t secs)
+{
+    auto result = PlaybackTiming();
+    result.tick = static_cast<int>(playback.secToTick(secs));
+    const auto beforeTick = playback.secToTick(std::max<muse::secs_t>(0.0, secs - followYouTimingWindowSeconds));
+    const auto afterTick = playback.secToTick(secs + followYouTimingWindowSeconds);
+    result.window.beforeTicks = std::max(0, result.tick - static_cast<int>(beforeTick));
+    result.window.afterTicks = std::max(0, static_cast<int>(afterTick) - result.tick);
+    return result;
+}
+
 QString pitchToName(int pitch)
 {
     static constexpr const char *const noteNames[] = {
@@ -57,7 +89,6 @@ Conductor::Conductor(const muse::modularity::ContextPtr &iocCtx, QObject *parent
     , m_viewMode(LineMode)
     , m_transposeOffset(0)
     , m_currentChordIndex(0)
-    , m_waitingForPlayer(false)
     , m_pendingTempoMultiplier(1.0)
 {
     m_tempoDebounceTimer.setSingleShot(true);
@@ -102,15 +133,21 @@ void Conductor::setPlayMode(int mode)
 {
     auto newMode = static_cast<PlayMode>(mode);
     if (m_playMode != newMode) {
-        if (m_waitingForPlayer && newMode == PlayAlong) {
-            m_waitingForPlayer = false;
+        if (m_followYou.isWaitingForPlayer() && newMode == PlayAlong) {
+            m_followYou.clearWaitingForPlayer();
             auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
             if (playback) {
                 playback->play();
             }
         }
         m_playMode = newMode;
+        if (m_playMode == FollowYou) {
+            syncFollowYouToPlayback();
+        } else {
+            m_currentChordIndex = m_followYou.currentChordIndex();
+        }
         Q_EMIT playModeChanged();
+        Q_EMIT expectedNoteChanged();
     }
 }
 
@@ -126,12 +163,7 @@ void Conductor::setPracticeHand(int hand)
         highlightCurrentNotes(false);
         m_practiceHand = newHand;
         updateStaffStyling();
-
-        if (!isPlaying() && m_playMode == FollowYou) {
-            while (m_currentChordIndex + 1 < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[m_currentChordIndex])) {
-                ++m_currentChordIndex;
-            }
-        }
+        m_followYou.setHand(followYouHand(m_practiceHand));
 
         highlightCurrentNotes(true);
         m_rating.reset();
@@ -219,6 +251,13 @@ QList<int> Conductor::expectedNotes() const
         return result;
     }
 
+    if (m_playMode == FollowYou) {
+        for (const auto pitch : m_followYou.expectedNotes()) {
+            result.append(pitch);
+        }
+        return result;
+    }
+
     auto activeIdx = m_currentChordIndex;
     while (activeIdx < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[activeIdx])) {
         ++activeIdx;
@@ -270,15 +309,11 @@ QRectF Conductor::currentChordLogicalRect() const
         return QRectF();
     }
 
-    auto activeIdx = m_currentChordIndex;
+    auto activeIdx = activeChordIndex();
     while (activeIdx < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[activeIdx])) {
         ++activeIdx;
     }
     if (activeIdx >= m_practiceChords.size()) {
-        activeIdx = m_currentChordIndex;
-    }
-    if (activeIdx >= m_practiceChords.size()) {
-        qWarning() << "currentChordLogicalRect: activeIdx >= size" << activeIdx << m_practiceChords.size();
         return QRectF();
     }
 
@@ -398,7 +433,7 @@ void Conductor::play()
 
 void Conductor::pause()
 {
-    m_waitingForPlayer = false;
+    m_followYou.clearWaitingForPlayer();
     auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
     if (playback) {
         playback->pause();
@@ -408,7 +443,6 @@ void Conductor::pause()
 
 void Conductor::stop()
 {
-    m_waitingForPlayer = false;
     auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
     if (playback) {
         playback->stop();
@@ -419,11 +453,7 @@ void Conductor::stop()
             std::fill(chord.matchedNotes.begin(), chord.matchedNotes.end(), false);
             chord.completed = false;
         }
-        if (!isPlaying() && m_playMode == FollowYou) {
-            while (m_currentChordIndex + 1 < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[m_currentChordIndex])) {
-                ++m_currentChordIndex;
-            }
-        }
+        m_followYou.reset();
         highlightCurrentNotes(true);
         Q_EMIT playingChanged();
         Q_EMIT expectedNoteChanged();
@@ -514,6 +544,11 @@ void Conductor::onNotePlayed(int pitch, int velocity)
         return;
     }
 
+    if (m_playMode == FollowYou) {
+        handleFollowYouNotePlayed(pitch);
+        return;
+    }
+
     auto activeIdx = m_currentChordIndex;
     while (activeIdx < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[activeIdx])) {
         ++activeIdx;
@@ -553,7 +588,7 @@ void Conductor::onNotePlayed(int pitch, int velocity)
 
     if (matched) {
         m_rating.addPlayedNotes(1);
-        m_rating.calculateAccuracy(m_playMode == PlayAlong);
+        m_rating.calculateAccuracy(true);
         Q_EMIT noteMatched(pitch, true);
 
         auto allMatched = bool(true);
@@ -564,22 +599,49 @@ void Conductor::onNotePlayed(int pitch, int velocity)
             }
         }
 
-        if (allMatched) {
-            currentChord.completed = true;
-            if (m_playMode == FollowYou) {
-                if (activeIdx > m_currentChordIndex && !isPlaying()) {
-                    m_currentChordIndex = activeIdx;
-                }
-                advancePracticeChord();
-            }
-        } else {
-            Q_EMIT expectedNoteChanged();
-        }
+        currentChord.completed = allMatched;
+        Q_EMIT expectedNoteChanged();
     } else {
         m_rating.addWrongNotes(1);
-        m_rating.calculateAccuracy(m_playMode == PlayAlong);
+        m_rating.calculateAccuracy(true);
         Q_EMIT noteMatched(pitch, false);
     }
+}
+
+void Conductor::handleFollowYouNotePlayed(int pitch)
+{
+    auto tick = int(0);
+    auto window = FollowYouTracker::TimingWindow();
+    currentPlaybackContext(tick, window);
+
+    auto result = m_followYou.onNotePlayed(pitch, tick, window);
+    if (!result.matched) {
+        m_rating.addWrongNotes(1);
+        m_rating.calculateAccuracy(false);
+        Q_EMIT noteMatched(pitch, false);
+        return;
+    }
+
+    m_rating.addPlayedNotes(1);
+    m_rating.calculateAccuracy(false);
+    if (result.chordIndex < m_practiceChords.size()) {
+        auto &chord = m_practiceChords[result.chordIndex];
+        if (result.noteIndex < chord.notePtrs.size() && chord.notePtrs[result.noteIndex]) {
+            chord.notePtrs[result.noteIndex]->setColor(muse::draw::Color(40, 180, 40)); // Hit color (green)
+        }
+    }
+    Q_EMIT noteMatched(pitch, true);
+
+    if (result.resumePlayback) {
+        auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
+        if (playback) {
+            playback->play();
+        }
+    }
+    if (result.currentChordChanged) {
+        highlightCurrentNotes(true);
+    }
+    Q_EMIT expectedNoteChanged();
 }
 
 void Conductor::onNoteReleased(int pitch)
@@ -621,18 +683,20 @@ void Conductor::seekToLogicalX(qreal x)
         }
     }
 
-    if (targetIndex != m_currentChordIndex) {
-        m_waitingForPlayer = false;
+    if (targetIndex != activeChordIndex()) {
         highlightCurrentNotes(false);
         m_currentChordIndex = targetIndex;
         auto &chord = m_practiceChords[m_currentChordIndex];
         std::fill(chord.matchedNotes.begin(), chord.matchedNotes.end(), false);
         chord.completed = false;
+        if (m_playMode == FollowYou) {
+            m_followYou.seekToChord(targetIndex);
+        }
         highlightCurrentNotes(true);
 
         auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
-        if (playback && !m_practiceChords[m_currentChordIndex].notePtrs.empty()) {
-            auto *note = m_practiceChords[m_currentChordIndex].notePtrs.front();
+        if (playback && !m_practiceChords[targetIndex].notePtrs.empty()) {
+            auto *note = m_practiceChords[targetIndex].notePtrs.front();
             playback->seekElement(note, false);
         }
 
@@ -675,37 +739,17 @@ void Conductor::onPlaybackPositionChanged(muse::secs_t secs)
     auto tick = playback->secToTick(secs);
 
     if (m_playMode == FollowYou) {
-        while (m_currentChordIndex < m_practiceChords.size()) {
-            const auto &currentChord = m_practiceChords[m_currentChordIndex];
-            if (static_cast<int>(tick) < currentChord.tick) {
-                break;
-            }
-
-            // Playback has reached or passed this chord's tick.
-            // If this chord has no notes for the selected practice hand, advance past it:
-            if (!hasRequiredNotes(currentChord)) {
-                highlightCurrentNotes(false);
-                ++m_currentChordIndex;
-                highlightCurrentNotes(true);
-                Q_EMIT expectedNoteChanged();
-                continue;
-            }
-
-            // This chord has notes for the selected hand.
-            if (!currentChord.completed) {
-                auto playbackController = ioc()->resolve<mu::playback::IPlaybackController>("playback");
-                if (playbackController && playbackController->isPlaying()) {
-                    m_waitingForPlayer = true;
-                    playbackController->pause();
-                }
-                return;
-            }
-
-            // Chord was completed by player, advance past it
-            highlightCurrentNotes(false);
-            ++m_currentChordIndex;
+        const auto timing = playbackTimingFor(*playback, secs);
+        const auto update = m_followYou.updatePlaybackPosition(timing.tick, timing.window);
+        if (update.currentChordChanged) {
             highlightCurrentNotes(true);
             Q_EMIT expectedNoteChanged();
+        }
+        if (update.startedWaitingForPlayer) {
+            auto playbackController = ioc()->resolve<mu::playback::IPlaybackController>("playback");
+            if (playbackController && playbackController->isPlaying()) {
+                playbackController->pause();
+            }
         }
         return;
     }
@@ -774,13 +818,23 @@ void Conductor::parseScoreChords()
         }
     }
 
+    auto followYouChords = std::vector<FollowYouTracker::Chord>();
+    followYouChords.reserve(m_practiceChords.size());
+    for (const auto &practiceChord : m_practiceChords) {
+        auto chord = FollowYouTracker::Chord();
+        chord.tick = practiceChord.tick;
+        chord.pitches = practiceChord.pitches;
+        chord.staffIndices = practiceChord.staffIndices;
+        followYouChords.push_back(std::move(chord));
+    }
+    m_followYou.setHand(followYouHand(m_practiceHand));
+    m_followYou.setChords(std::move(followYouChords));
+    if (m_playMode == FollowYou && isPlaying()) {
+        syncFollowYouToPlayback();
+    }
+
     m_rating.reset();
     m_rating.addTotalNotes(countPracticeNotes());
-    if (!isPlaying() && m_playMode == FollowYou) {
-        while (m_currentChordIndex + 1 < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[m_currentChordIndex])) {
-            ++m_currentChordIndex;
-        }
-    }
     highlightCurrentNotes(true);
 }
 
@@ -814,43 +868,13 @@ void Conductor::updateStaffStyling()
     }
 }
 
-void Conductor::advancePracticeChord()
-{
-    if (m_currentChordIndex + 1 < m_practiceChords.size()) {
-        highlightCurrentNotes(false);
-        ++m_currentChordIndex;
-
-        if (!isPlaying() && m_playMode == FollowYou) {
-            while (m_currentChordIndex + 1 < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[m_currentChordIndex])) {
-                ++m_currentChordIndex;
-            }
-        }
-
-        highlightCurrentNotes(true);
-
-        auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
-        if (m_waitingForPlayer) {
-            m_waitingForPlayer = false;
-            if (playback) {
-                playback->play();
-            }
-        } else if (playback && !m_practiceChords[m_currentChordIndex].notePtrs.empty()) {
-            auto *note = m_practiceChords[m_currentChordIndex].notePtrs.front();
-            playback->seekElement(note, false);
-        }
-
-        Q_EMIT expectedNoteChanged();
-    }
-}
-
 void Conductor::highlightCurrentNotes(bool active)
 {
-    auto activeIdx = m_currentChordIndex;
-    while (activeIdx < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[activeIdx])) {
-        ++activeIdx;
-    }
-    if (activeIdx >= m_practiceChords.size()) {
-        activeIdx = m_currentChordIndex;
+    auto activeIdx = activeChordIndex();
+    if (m_playMode != FollowYou) {
+        while (activeIdx < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[activeIdx])) {
+            ++activeIdx;
+        }
     }
     if (activeIdx >= m_practiceChords.size()) {
         return;
@@ -872,6 +896,51 @@ void Conductor::highlightCurrentNotes(bool active)
             chord.notePtrs[i]->setColor(color);
         }
     }
+}
+
+std::size_t Conductor::activeChordIndex() const
+{
+    return m_playMode == FollowYou ? m_followYou.currentChordIndex() : m_currentChordIndex;
+}
+
+void Conductor::syncFollowYouToPlayback()
+{
+    if (m_practiceChords.empty()) {
+        return;
+    }
+
+    auto tick = int(0);
+    auto window = FollowYouTracker::TimingWindow();
+    currentPlaybackContext(tick, window);
+
+    auto targetIndex = m_practiceChords.size() - 1;
+    for (auto i = m_practiceChords.size(); i > 0; --i) {
+        if (m_practiceChords[i - 1].tick + window.afterTicks < tick) {
+            break;
+        }
+        targetIndex = i - 1;
+    }
+    m_followYou.seekToChord(targetIndex);
+}
+
+bool Conductor::currentPlaybackContext(int &tick, FollowYouTracker::TimingWindow &window) const
+{
+    auto playbackState = ioc()->resolve<mu::playback::IPlaybackState>("playback");
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    if (!playbackState || !session || !session->currentNotation() || !session->currentNotation()->masterNotation()) {
+        return false;
+    }
+
+    auto notationPlayback = session->currentNotation()->masterNotation()->playback();
+    if (!notationPlayback) {
+        return false;
+    }
+
+    const auto secs = playbackState->playbackPosition();
+    const auto timing = playbackTimingFor(*notationPlayback, secs);
+    tick = timing.tick;
+    window = timing.window;
+    return true;
 }
 
 bool Conductor::hasRequiredNotes(const PracticeChord &chord) const
