@@ -181,6 +181,15 @@ ApplicationWindow {
                     notationView.forceFocusIn();
                 }
 
+                onWidthChanged: recenterCurrentChord()
+                onHeightChanged: recenterCurrentChord()
+
+                function recenterCurrentChord() {
+                    if (conductor && conductor.hasScore && conductor.viewMode === 1) {
+                        centerOnLogicalRect(conductor.currentChordLogicalRect);
+                    }
+                }
+
                 Connections {
                     target: conductor
                     function onScoreChanged() {
