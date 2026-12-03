@@ -20,6 +20,7 @@
 #include "midi/midievent.h"
 
 #include "engraving/dom/score.h"
+#include "engraving/dom/staff.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/chord.h"
@@ -874,27 +875,27 @@ void Conductor::updateStaffStyling()
         return;
     }
 
-    auto inactiveStaff = int(-1);
-    if (m_practiceHand == RightHand) {
-        inactiveStaff = 1; // Staff 1 (left hand) inactive
-    } else if (m_practiceHand == LeftHand) {
-        inactiveStaff = 0; // Staff 0 (right hand) inactive
-    }
+    const auto inactiveStaff = m_practiceHand == RightHand ? 1 : (m_practiceHand == LeftHand ? 0 : -1);
+    const auto inactiveColor = muse::draw::Color(170, 170, 170, 140);
+    const auto activeColor = muse::draw::Color(0, 0, 0, 255);
 
-    for (const auto &chord : m_practiceChords) {
-        for (auto i = std::size_t(0); i < chord.notePtrs.size(); ++i) {
-            auto *note = chord.notePtrs[i];
-            if (!note) {
-                continue;
-            }
-
-            if (inactiveStaff != -1 && chord.staffIndices[i] == inactiveStaff) {
-                note->setColor(muse::draw::Color(170, 170, 170, 140)); // Gray out
-            } else {
-                note->setColor(muse::draw::Color(0, 0, 0, 255));
-            }
+    for (auto staffIdx = mu::engraving::staff_idx_t(0); staffIdx < score->nstaves(); ++staffIdx) {
+        auto *staff = score->staff(staffIdx);
+        if (!staff) {
+            continue;
         }
+        const auto isInactive = inactiveStaff >= 0 && staffIdx == static_cast<mu::engraving::staff_idx_t>(inactiveStaff);
+        staff->setColor(mu::engraving::Fraction(0, 1), isInactive ? inactiveColor : activeColor);
     }
+
+    score->scanElements([&](mu::engraving::EngravingItem *item) {
+        const auto staffIdx = item->staffIdx();
+        if (staffIdx >= score->nstaves()) {
+            return;
+        }
+        const auto isInactive = inactiveStaff >= 0 && staffIdx == static_cast<mu::engraving::staff_idx_t>(inactiveStaff);
+        item->setColor(isInactive ? inactiveColor : activeColor);
+    });
 }
 
 void Conductor::highlightCurrentNotes(bool active)
