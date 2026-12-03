@@ -57,6 +57,13 @@ void PianoBoosterPaintView::centerOnLogicalRect(const QRectF &logicRect)
     moveCanvasToPosition(targetPos);
 }
 
+void PianoBoosterPaintView::centerOnLogicalX(qreal logicX)
+{
+    auto viewRect = viewport();
+    auto targetPos = muse::PointF(logicX - (viewRect.width() / 2.0), viewRect.y());
+    moveCanvasToPosition(targetPos);
+}
+
 void PianoBoosterPaintView::ensureLogicalRectVisible(const QRectF &logicRect)
 {
     if (logicRect.isNull() || !logicRect.isValid()) {

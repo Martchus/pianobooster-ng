@@ -48,6 +48,7 @@ class Conductor : public QObject, public muse::async::Asyncable, public muse::Co
     Q_PROPERTY(QList<int> expectedNotes READ expectedNotes NOTIFY expectedNoteChanged)
     Q_PROPERTY(QString currentChordName READ currentChordName NOTIFY expectedNoteChanged)
     Q_PROPERTY(QRectF currentChordLogicalRect READ currentChordLogicalRect NOTIFY expectedNoteChanged)
+    Q_PROPERTY(qreal currentPlaybackLogicalX READ currentPlaybackLogicalX NOTIFY playbackPositionChanged)
 
 public:
     enum PlayMode {
@@ -89,6 +90,7 @@ public:
     QList<int> expectedNotes() const;
     QString currentChordName() const;
     QRectF currentChordLogicalRect() const;
+    qreal currentPlaybackLogicalX() const;
     Q_INVOKABLE void seekToLogicalX(qreal x);
 
 public Q_SLOTS:
@@ -114,6 +116,7 @@ Q_SIGNALS:
     void transposeOffsetChanged();
     void expectedNoteChanged();
     void noteMatched(int pitch, bool correct);
+    void playbackPositionChanged();
 
 private:
     struct PracticeChord {
@@ -152,6 +155,8 @@ private:
     bool m_waitingForPlayer;
     QTimer m_tempoDebounceTimer;
     double m_pendingTempoMultiplier;
+    muse::secs_t m_currentPlaybackSecs;
+    static constexpr double TIMING_WINDOW_SECS = 0.25;
 };
 
 } // namespace PianoBooster

@@ -183,6 +183,11 @@ ApplicationWindow {
 
                 Connections {
                     target: conductor
+                    function onPlaybackPositionChanged() {
+                        if (conductor && conductor.hasScore && conductor.isPlaying && conductor.viewMode === 1) {
+                            notationView.centerOnLogicalX(conductor.currentPlaybackLogicalX);
+                        }
+                    }
                     function onScoreChanged() {
                         if (conductor.viewMode === 0) {
                             notationView.zoomToPageWidth();
@@ -198,11 +203,9 @@ ApplicationWindow {
                         }
                     }
                     function onExpectedNoteChanged() {
-                        if (conductor && conductor.hasScore) {
+                        if (conductor && conductor.hasScore && !conductor.isPlaying) {
                             if (conductor.viewMode === 1) {
-                                if (conductor.playMode === 1 || !conductor.isPlaying) {
-                                    notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
-                                }
+                                notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
                             } else {
                                 notationView.ensureLogicalRectVisible(conductor.currentChordLogicalRect);
                             }
