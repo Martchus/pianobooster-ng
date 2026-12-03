@@ -145,6 +145,7 @@ private:
     QString m_scoreTitle;
     std::vector<PracticeChord> m_practiceChords;
     std::size_t m_currentChordIndex;
+    bool m_waitingForPlayer;
 };
 
 } // namespace PianoBooster
