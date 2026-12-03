@@ -44,6 +44,7 @@ class Conductor : public QObject, public muse::async::Asyncable, public muse::Co
     Q_PROPERTY(qreal tempoMultiplier READ tempoMultiplier WRITE setTempoMultiplier NOTIFY tempoMultiplierChanged)
     Q_PROPERTY(int transposeOffset READ transposeOffset NOTIFY transposeOffsetChanged)
     Q_PROPERTY(int currentExpectedNote READ currentExpectedNote NOTIFY expectedNoteChanged)
+    Q_PROPERTY(QList<int> expectedNotes READ expectedNotes NOTIFY expectedNoteChanged)
     Q_PROPERTY(QString currentChordName READ currentChordName NOTIFY expectedNoteChanged)
     Q_PROPERTY(QRectF currentChordLogicalRect READ currentChordLogicalRect NOTIFY expectedNoteChanged)
 
@@ -84,6 +85,7 @@ public:
     void setTempoMultiplier(qreal multiplier);
     int transposeOffset() const;
     int currentExpectedNote() const;
+    QList<int> expectedNotes() const;
     QString currentChordName() const;
     QRectF currentChordLogicalRect() const;
     Q_INVOKABLE void seekToLogicalX(qreal x);
@@ -119,6 +121,7 @@ private:
         std::vector<int> pitches;
         std::vector<int> staffIndices;
         std::vector<mu::engraving::Note *> notePtrs;
+        std::vector<bool> matchedNotes;
         bool completed = false;
     };
 

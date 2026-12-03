@@ -163,28 +163,47 @@ int Conductor::transposeOffset() const
     return m_transposeOffset;
 }
 
-int Conductor::currentExpectedNote() const
+QList<int> Conductor::expectedNotes() const
 {
+    auto result = QList<int>();
     if (m_currentChordIndex < m_practiceChords.size()) {
         const auto &chord = m_practiceChords[m_currentChordIndex];
-        if (!chord.pitches.empty()) {
-            return chord.pitches.front();
+        for (auto i = std::size_t(0); i < chord.pitches.size(); ++i) {
+            auto staffIdx = chord.staffIndices[i];
+            if (m_practiceHand == RightHand && staffIdx != 0) {
+                continue;
+            }
+            if (m_practiceHand == LeftHand && staffIdx == 0) {
+                continue;
+            }
+            if (i < chord.matchedNotes.size() && chord.matchedNotes[i]) {
+                continue;
+            }
+            if (!result.contains(chord.pitches[i])) {
+                result.append(chord.pitches[i]);
+            }
         }
     }
-    return -1;
+    return result;
+}
+
+int Conductor::currentExpectedNote() const
+{
+    auto notes = expectedNotes();
+    return notes.isEmpty() ? -1 : notes.front();
 }
 
 QString Conductor::currentChordName() const
 {
-    if (m_currentChordIndex < m_practiceChords.size()) {
-        const auto &chord = m_practiceChords[m_currentChordIndex];
-        auto names = QStringList();
-        for (auto p : chord.pitches) {
-            names.append(pitchToName(p));
-        }
-        return names.join(QStringLiteral(" + "));
+    auto notes = expectedNotes();
+    if (notes.isEmpty()) {
+        return QString();
     }
-    return QString();
+    auto names = QStringList();
+    for (auto p : notes) {
+        names.append(pitchToName(p));
+    }
+    return names.join(QStringLiteral(" + "));
 }
 
 QRectF Conductor::currentChordLogicalRect() const
@@ -323,7 +342,12 @@ void Conductor::stop()
     if (playback) {
         playback->stop();
         playback->seekBeat(0, 0);
+        highlightCurrentNotes(false);
         m_currentChordIndex = 0;
+        for (auto &chord : m_practiceChords) {
+            std::fill(chord.matchedNotes.begin(), chord.matchedNotes.end(), false);
+            chord.completed = false;
+        }
         highlightCurrentNotes(true);
         Q_EMIT playingChanged();
         Q_EMIT expectedNoteChanged();
@@ -417,17 +441,25 @@ void Conductor::onNotePlayed(int pitch, int velocity)
     auto &currentChord = m_practiceChords[m_currentChordIndex];
     auto matched = bool(false);
 
-    for (auto i = std::size_t(0); i < currentChord.pitches.size(); ++i) {
-        auto staffIdx = currentChord.staffIndices[i];
+    auto isNoteRequired = [this, &currentChord](std::size_t idx) {
+        auto staffIdx = currentChord.staffIndices[idx];
         if (m_practiceHand == RightHand && staffIdx != 0) {
-            continue;
+            return false;
         }
         if (m_practiceHand == LeftHand && staffIdx == 0) {
+            return false;
+        }
+        return true;
+    };
+
+    for (auto i = std::size_t(0); i < currentChord.pitches.size(); ++i) {
+        if (!isNoteRequired(i)) {
             continue;
         }
 
-        if (currentChord.pitches[i] == pitch) {
+        if (i < currentChord.matchedNotes.size() && !currentChord.matchedNotes[i] && currentChord.pitches[i] == pitch) {
             matched = true;
+            currentChord.matchedNotes[i] = true;
             if (currentChord.notePtrs[i]) {
                 currentChord.notePtrs[i]->setColor(muse::draw::Color(40, 180, 40)); // Hit color (green)
             }
@@ -440,8 +472,21 @@ void Conductor::onNotePlayed(int pitch, int velocity)
         m_rating.calculateAccuracy(m_playMode == PlayAlong);
         Q_EMIT noteMatched(pitch, true);
 
-        if (m_playMode == FollowYou) {
-            advancePracticeChord();
+        auto allMatched = bool(true);
+        for (auto i = std::size_t(0); i < currentChord.pitches.size(); ++i) {
+            if (isNoteRequired(i) && (i >= currentChord.matchedNotes.size() || !currentChord.matchedNotes[i])) {
+                allMatched = false;
+                break;
+            }
+        }
+
+        if (allMatched) {
+            currentChord.completed = true;
+            if (m_playMode == FollowYou) {
+                advancePracticeChord();
+            }
+        } else {
+            Q_EMIT expectedNoteChanged();
         }
     } else {
         m_rating.addWrongNotes(1);
@@ -492,6 +537,9 @@ void Conductor::seekToLogicalX(qreal x)
     if (targetIndex != m_currentChordIndex) {
         highlightCurrentNotes(false);
         m_currentChordIndex = targetIndex;
+        auto &chord = m_practiceChords[m_currentChordIndex];
+        std::fill(chord.matchedNotes.begin(), chord.matchedNotes.end(), false);
+        chord.completed = false;
         highlightCurrentNotes(true);
 
         auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
@@ -598,6 +646,7 @@ void Conductor::parseScoreChords()
             }
 
             if (!chordItem.pitches.empty()) {
+                chordItem.matchedNotes.resize(chordItem.pitches.size(), false);
                 m_practiceChords.push_back(std::move(chordItem));
             }
         }

@@ -437,7 +437,7 @@ ApplicationWindow {
                     property int pitch: 36 + index
                     property int noteInOctave: pitch % 12
                     property bool isBlack: noteInOctave === 1 || noteInOctave === 3 || noteInOctave === 6 || noteInOctave === 8 || noteInOctave === 10
-                    property bool isExpected: conductor && conductor.currentExpectedNote === pitch
+                    property bool isExpected: conductor && conductor.expectedNotes.indexOf(pitch) !== -1
 
                     width: window.width / 42
                     height: parent.height
@@ -448,6 +448,7 @@ ApplicationWindow {
                         width: parent.width - 1
                         height: keyDelegate.isBlack ? parent.height * 0.6 : parent.height
                         color: {
+                            if (keyMouseArea.pressed) return "#64B5F6";
                             if (keyDelegate.isExpected) return "#2979FF";
                             return keyDelegate.isBlack ? "#1A1A1A" : "#F5F5F5";
                         }
@@ -456,6 +457,7 @@ ApplicationWindow {
                         z: keyDelegate.isBlack ? 2 : 1
 
                         MouseArea {
+                            id: keyMouseArea
                             anchors.fill: parent
                             onPressed: {
                                 if (midiManager) {
