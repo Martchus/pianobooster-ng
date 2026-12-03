@@ -133,13 +133,16 @@ void MidiManager::handleMidiEvent(muse::midi::tick_t tick, const muse::midi::Eve
     Q_UNUSED(tick)
 
     auto opcode = event.opcode();
-    auto note = int(event.note());
-    auto velocity = int(event.velocity7());
-
-    if (opcode == muse::midi::Event::Opcode::NoteOn && velocity > 0) {
-        Q_EMIT notePlayed(note, velocity);
-    } else if (opcode == muse::midi::Event::Opcode::NoteOff ||
-               (opcode == muse::midi::Event::Opcode::NoteOn && velocity == 0)) {
+    if (opcode == muse::midi::Event::Opcode::NoteOn) {
+        auto note = int(event.note());
+        auto velocity = int(event.velocity7());
+        if (velocity > 0) {
+            Q_EMIT notePlayed(note, velocity);
+        } else {
+            Q_EMIT noteReleased(note);
+        }
+    } else if (opcode == muse::midi::Event::Opcode::NoteOff) {
+        auto note = int(event.note());
         Q_EMIT noteReleased(note);
     }
 }
