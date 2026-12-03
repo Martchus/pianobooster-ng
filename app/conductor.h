@@ -133,6 +133,8 @@ private:
     void setupPlaybackListeners();
     void onPlaybackPositionChanged(muse::secs_t secs);
     void applyTempoMultiplier();
+    bool hasRequiredNotes(const PracticeChord &chord) const;
+    int countPracticeNotes() const;
     mu::engraving::Score *currentScore() const;
     muse::modularity::ModulesContextIoC *ioc() const
     {

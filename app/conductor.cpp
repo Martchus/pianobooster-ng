@@ -123,9 +123,22 @@ void Conductor::setPracticeHand(int hand)
 {
     auto newHand = static_cast<PracticeHand>(hand);
     if (m_practiceHand != newHand) {
+        highlightCurrentNotes(false);
         m_practiceHand = newHand;
         updateStaffStyling();
+
+        if (!isPlaying() && m_playMode == FollowYou) {
+            while (m_currentChordIndex + 1 < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[m_currentChordIndex])) {
+                ++m_currentChordIndex;
+            }
+        }
+
+        highlightCurrentNotes(true);
+        m_rating.reset();
+        m_rating.addTotalNotes(countPracticeNotes());
+
         Q_EMIT practiceHandChanged();
+        Q_EMIT expectedNoteChanged();
     }
 }
 
@@ -202,8 +215,17 @@ int Conductor::transposeOffset() const
 QList<int> Conductor::expectedNotes() const
 {
     auto result = QList<int>();
-    if (m_currentChordIndex < m_practiceChords.size()) {
-        const auto &chord = m_practiceChords[m_currentChordIndex];
+    if (m_practiceChords.empty()) {
+        return result;
+    }
+
+    auto activeIdx = m_currentChordIndex;
+    while (activeIdx < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[activeIdx])) {
+        ++activeIdx;
+    }
+
+    if (activeIdx < m_practiceChords.size()) {
+        const auto &chord = m_practiceChords[activeIdx];
         for (auto i = std::size_t(0); i < chord.pitches.size(); ++i) {
             auto staffIdx = chord.staffIndices[i];
             if (m_practiceHand == RightHand && staffIdx != 0) {
@@ -244,12 +266,23 @@ QString Conductor::currentChordName() const
 
 QRectF Conductor::currentChordLogicalRect() const
 {
-    if (m_currentChordIndex >= m_practiceChords.size()) {
-        qWarning() << "currentChordLogicalRect: m_currentChordIndex >= size" << m_currentChordIndex << m_practiceChords.size();
+    if (m_practiceChords.empty()) {
         return QRectF();
     }
 
-    const auto &chord = m_practiceChords[m_currentChordIndex];
+    auto activeIdx = m_currentChordIndex;
+    while (activeIdx < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[activeIdx])) {
+        ++activeIdx;
+    }
+    if (activeIdx >= m_practiceChords.size()) {
+        activeIdx = m_currentChordIndex;
+    }
+    if (activeIdx >= m_practiceChords.size()) {
+        qWarning() << "currentChordLogicalRect: activeIdx >= size" << activeIdx << m_practiceChords.size();
+        return QRectF();
+    }
+
+    const auto &chord = m_practiceChords[activeIdx];
     if (chord.notePtrs.empty()) {
         qWarning() << "currentChordLogicalRect: chord.notePtrs empty";
         return QRectF();
@@ -386,6 +419,11 @@ void Conductor::stop()
             std::fill(chord.matchedNotes.begin(), chord.matchedNotes.end(), false);
             chord.completed = false;
         }
+        if (!isPlaying() && m_playMode == FollowYou) {
+            while (m_currentChordIndex + 1 < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[m_currentChordIndex])) {
+                ++m_currentChordIndex;
+            }
+        }
         highlightCurrentNotes(true);
         Q_EMIT playingChanged();
         Q_EMIT expectedNoteChanged();
@@ -472,11 +510,19 @@ void Conductor::onNotePlayed(int pitch, int velocity)
         }
     }
 
-    if (m_practiceChords.empty() || m_currentChordIndex >= m_practiceChords.size()) {
+    if (m_practiceChords.empty()) {
         return;
     }
 
-    auto &currentChord = m_practiceChords[m_currentChordIndex];
+    auto activeIdx = m_currentChordIndex;
+    while (activeIdx < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[activeIdx])) {
+        ++activeIdx;
+    }
+    if (activeIdx >= m_practiceChords.size()) {
+        return;
+    }
+
+    auto &currentChord = m_practiceChords[activeIdx];
     auto matched = bool(false);
 
     auto isNoteRequired = [this, &currentChord](std::size_t idx) {
@@ -521,6 +567,9 @@ void Conductor::onNotePlayed(int pitch, int velocity)
         if (allMatched) {
             currentChord.completed = true;
             if (m_playMode == FollowYou) {
+                if (activeIdx > m_currentChordIndex && !isPlaying()) {
+                    m_currentChordIndex = activeIdx;
+                }
                 advancePracticeChord();
             }
         } else {
@@ -626,15 +675,37 @@ void Conductor::onPlaybackPositionChanged(muse::secs_t secs)
     auto tick = playback->secToTick(secs);
 
     if (m_playMode == FollowYou) {
-        if (m_currentChordIndex < m_practiceChords.size()) {
+        while (m_currentChordIndex < m_practiceChords.size()) {
             const auto &currentChord = m_practiceChords[m_currentChordIndex];
-            if (static_cast<int>(tick) >= currentChord.tick && !currentChord.completed) {
+            if (static_cast<int>(tick) < currentChord.tick) {
+                break;
+            }
+
+            // Playback has reached or passed this chord's tick.
+            // If this chord has no notes for the selected practice hand, advance past it:
+            if (!hasRequiredNotes(currentChord)) {
+                highlightCurrentNotes(false);
+                ++m_currentChordIndex;
+                highlightCurrentNotes(true);
+                Q_EMIT expectedNoteChanged();
+                continue;
+            }
+
+            // This chord has notes for the selected hand.
+            if (!currentChord.completed) {
                 auto playbackController = ioc()->resolve<mu::playback::IPlaybackController>("playback");
                 if (playbackController && playbackController->isPlaying()) {
                     m_waitingForPlayer = true;
                     playbackController->pause();
                 }
+                return;
             }
+
+            // Chord was completed by player, advance past it
+            highlightCurrentNotes(false);
+            ++m_currentChordIndex;
+            highlightCurrentNotes(true);
+            Q_EMIT expectedNoteChanged();
         }
         return;
     }
@@ -675,8 +746,6 @@ void Conductor::parseScoreChords()
         return;
     }
 
-    auto totalNotes = int(0);
-
     for (auto *m = score->firstMeasure(); m; m = m->nextMeasure()) {
         for (auto *s = m->first(mu::engraving::SegmentType::ChordRest); s; s = s->next(mu::engraving::SegmentType::ChordRest)) {
             auto chordItem = PracticeChord();
@@ -693,7 +762,6 @@ void Conductor::parseScoreChords()
                             chordItem.pitches.push_back(note->pitch());
                             chordItem.staffIndices.push_back(static_cast<int>(staffIdx));
                             chordItem.notePtrs.push_back(note);
-                            ++totalNotes;
                         }
                     }
                 }
@@ -707,7 +775,12 @@ void Conductor::parseScoreChords()
     }
 
     m_rating.reset();
-    m_rating.addTotalNotes(totalNotes);
+    m_rating.addTotalNotes(countPracticeNotes());
+    if (!isPlaying() && m_playMode == FollowYou) {
+        while (m_currentChordIndex + 1 < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[m_currentChordIndex])) {
+            ++m_currentChordIndex;
+        }
+    }
     highlightCurrentNotes(true);
 }
 
@@ -746,6 +819,13 @@ void Conductor::advancePracticeChord()
     if (m_currentChordIndex + 1 < m_practiceChords.size()) {
         highlightCurrentNotes(false);
         ++m_currentChordIndex;
+
+        if (!isPlaying() && m_playMode == FollowYou) {
+            while (m_currentChordIndex + 1 < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[m_currentChordIndex])) {
+                ++m_currentChordIndex;
+            }
+        }
+
         highlightCurrentNotes(true);
 
         auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
@@ -765,11 +845,18 @@ void Conductor::advancePracticeChord()
 
 void Conductor::highlightCurrentNotes(bool active)
 {
-    if (m_currentChordIndex >= m_practiceChords.size()) {
+    auto activeIdx = m_currentChordIndex;
+    while (activeIdx < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[activeIdx])) {
+        ++activeIdx;
+    }
+    if (activeIdx >= m_practiceChords.size()) {
+        activeIdx = m_currentChordIndex;
+    }
+    if (activeIdx >= m_practiceChords.size()) {
         return;
     }
 
-    const auto &chord = m_practiceChords[m_currentChordIndex];
+    const auto &chord = m_practiceChords[activeIdx];
     auto color = active
         ? muse::draw::Color(30, 120, 240) // Blue active indicator
         : muse::draw::Color(0, 0, 0);
@@ -785,6 +872,39 @@ void Conductor::highlightCurrentNotes(bool active)
             chord.notePtrs[i]->setColor(color);
         }
     }
+}
+
+bool Conductor::hasRequiredNotes(const PracticeChord &chord) const
+{
+    for (auto staffIdx : chord.staffIndices) {
+        if (m_practiceHand == BothHands) {
+            return true;
+        }
+        if (m_practiceHand == RightHand && staffIdx == 0) {
+            return true;
+        }
+        if (m_practiceHand == LeftHand && staffIdx != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int Conductor::countPracticeNotes() const
+{
+    auto total = int(0);
+    for (const auto &chord : m_practiceChords) {
+        for (auto staffIdx : chord.staffIndices) {
+            if (m_practiceHand == RightHand && staffIdx != 0) {
+                continue;
+            }
+            if (m_practiceHand == LeftHand && staffIdx == 0) {
+                continue;
+            }
+            ++total;
+        }
+    }
+    return total;
 }
 
 mu::engraving::Score *Conductor::currentScore() const
