@@ -144,6 +144,20 @@ ApplicationWindow {
             Item {
                 Layout.fillWidth: true
             }
+        }
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            Layout.topMargin: 4
+            Layout.bottomMargin: 4
+            spacing: 8
 
             Label {
                 text: "MIDI In:"
@@ -151,6 +165,7 @@ ApplicationWindow {
 
             ComboBox {
                 id: midiCombo
+                Layout.preferredWidth: 220
                 model: midiManager ? midiManager.availableDevices : []
                 currentIndex: midiManager && midiManager.currentDevice.length > 0
                               ? model.indexOf(midiManager.currentDevice)
@@ -159,12 +174,27 @@ ApplicationWindow {
                     if (midiManager) midiManager.connectDeviceByIndex(index);
                 }
             }
-        }
-    }
 
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: 0
+            Label {
+                text: "MIDI Out:"
+            }
+
+            ComboBox {
+                id: midiOutCombo
+                Layout.preferredWidth: 220
+                model: midiManager ? midiManager.availableOutputDevices : []
+                currentIndex: midiManager && midiManager.currentOutputDevice.length > 0
+                              ? model.indexOf(midiManager.currentOutputDevice)
+                              : 0
+                onActivated: function(index) {
+                    if (midiManager) midiManager.connectOutputDeviceByIndex(index);
+                }
+            }
+
+            Item {
+                Layout.fillWidth: true
+            }
+        }
 
         // Score area
         Item {

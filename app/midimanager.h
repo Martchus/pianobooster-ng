@@ -6,17 +6,22 @@
 
 #include "async/asyncable.h"
 #include "midi/imidiinport.h"
+#include "midi/imidioutport.h"
+#include "midi/imidiconfiguration.h"
 
 namespace PianoBooster {
 
 /*!
- * \brief The MidiManager class discovers MIDI input hardware and dispatches note events.
+ * \brief The MidiManager class discovers MIDI input/output hardware and dispatches note events.
  */
 class MidiManager : public QObject, public muse::async::Asyncable {
     Q_OBJECT
     Q_PROPERTY(QStringList availableDevices READ availableDevices NOTIFY devicesChanged)
     Q_PROPERTY(QString currentDevice READ currentDevice WRITE setCurrentDevice NOTIFY currentDeviceChanged)
     Q_PROPERTY(bool isConnected READ isConnected NOTIFY connectionChanged)
+    Q_PROPERTY(QStringList availableOutputDevices READ availableOutputDevices NOTIFY outputDevicesChanged)
+    Q_PROPERTY(QString currentOutputDevice READ currentOutputDevice WRITE setCurrentOutputDevice NOTIFY currentOutputDeviceChanged)
+    Q_PROPERTY(bool isOutputConnected READ isOutputConnected NOTIFY outputConnectionChanged)
 
 public:
     explicit MidiManager(QObject *parent = nullptr);
@@ -28,26 +33,41 @@ public:
     QString currentDevice() const;
     void setCurrentDevice(const QString &deviceName);
     bool isConnected() const;
+    QStringList availableOutputDevices() const;
+    QString currentOutputDevice() const;
+    void setCurrentOutputDevice(const QString &deviceName);
+    bool isOutputConnected() const;
 
 public Q_SLOTS:
     void refreshDevices();
     void connectDeviceByIndex(int index);
     void disconnectDevice();
+    void refreshOutputDevices();
+    void connectOutputDeviceByIndex(int index);
     void playKeyboardNote(int pitch, int velocity, bool isPress);
 
 Q_SIGNALS:
     void devicesChanged();
     void currentDeviceChanged();
     void connectionChanged();
+    void outputDevicesChanged();
+    void currentOutputDeviceChanged();
+    void outputConnectionChanged();
     void notePlayed(int pitch, int velocity);
     void noteReleased(int pitch);
 
 private:
     void handleMidiEvent(muse::midi::tick_t tick, const muse::midi::Event &event);
+    void updateCurrentOutputDevice();
+    QString outputDeviceName(const muse::midi::MidiDeviceID &deviceId) const;
 
     std::shared_ptr<muse::midi::IMidiInPort> m_midiInPort;
+    std::shared_ptr<muse::midi::IMidiOutPort> m_midiOutPort;
+    std::shared_ptr<muse::midi::IMidiConfiguration> m_midiConfiguration;
     muse::midi::MidiDeviceList m_devices;
+    muse::midi::MidiDeviceList m_outputDevices;
     QString m_currentDeviceName;
+    QString m_currentOutputDeviceName;
 };
 
 } // namespace PianoBooster
