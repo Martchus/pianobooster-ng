@@ -9,6 +9,7 @@ ApplicationWindow {
     visible: true
     width: 1200
     height: 800
+    property bool userScrolling: false
     title: conductor && conductor.scoreTitle.length > 0
            ? "PianoBooster NG - " + conductor.scoreTitle
            : "PianoBooster NG"
@@ -209,7 +210,7 @@ ApplicationWindow {
                     function onExpectedNoteChanged() {
                         if (conductor && conductor.hasScore) {
                             if (conductor.viewMode === 1) {
-                                if (!conductor.isPlaying) {
+                                if (!conductor.isPlaying && !window.userScrolling) {
                                     notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
                                 }
                             } else {
@@ -346,12 +347,12 @@ ApplicationWindow {
                 readonly property real practiceSpan: usePracticeRange
                                                       ? Math.max(conductor.lastChordLogicalCenterX - conductor.firstChordLogicalCenterX, 0)
                                                       : 0
-                readonly property real fullSpan: practiceSpan + notationView.width
+                readonly property real fullSpan: practiceSpan + notationView.viewport.width
                 readonly property real practiceThumbSize: fullSpan > 0
-                                                          ? Math.min(1.0, notationView.width / fullSpan)
+                                                          ? Math.min(1.0, notationView.viewport.width / fullSpan)
                                                           : 0
                 readonly property real minViewportLeft: usePracticeRange
-                                                        ? conductor.firstChordLogicalCenterX - notationView.width / 2.0
+                                                        ? conductor.firstChordLogicalCenterX - notationView.viewport.width / 2.0
                                                         : 0
 
                 function practicePosition() {
@@ -365,6 +366,7 @@ ApplicationWindow {
                 size: usePracticeRange ? practiceThumbSize : notationView.horizontalScrollbarSize
                 position: usePracticeRange ? practicePosition() : notationView.startHorizontalScrollPosition
                 visible: size < 1.0
+                onPressedChanged: window.userScrolling = pressed
                 onPositionChanged: {
                     if (!pressed) {
                         return;
