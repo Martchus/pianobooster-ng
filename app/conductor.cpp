@@ -363,6 +363,33 @@ QRectF Conductor::currentChordLogicalRect() const
     return QRectF(x, y, std::max(w, 2.0), std::max(h, 10.0));
 }
 
+qreal Conductor::firstChordLogicalCenterX() const
+{
+    return m_practiceChords.empty() ? 0.0 : chordLogicalCenterX(m_practiceChords.front());
+}
+
+qreal Conductor::lastChordLogicalCenterX() const
+{
+    return m_practiceChords.empty() ? 0.0 : chordLogicalCenterX(m_practiceChords.back());
+}
+
+qreal Conductor::chordLogicalCenterX(const PracticeChord &chord) const
+{
+    if (chord.notePtrs.empty()) {
+        return chord.canvasX;
+    }
+
+    auto *note = chord.notePtrs.front();
+    auto *score = currentScore();
+    if (!note || !note->chord() || !score) {
+        return chord.canvasX;
+    }
+
+    const auto spatium = score->style().spatium();
+    const auto width = std::max(0.4 * spatium, 2.0);
+    return note->chord()->canvasPos().x() - spatium + width / 2.0;
+}
+
 bool Conductor::openFile(const QUrl &fileUrl)
 {
     auto localPath = fileUrl.toLocalFile();
@@ -787,6 +814,7 @@ void Conductor::parseScoreChords()
 
     auto *score = currentScore();
     if (!score) {
+        Q_EMIT practiceRangeChanged();
         return;
     }
 
@@ -836,6 +864,7 @@ void Conductor::parseScoreChords()
     m_rating.reset();
     m_rating.addTotalNotes(countPracticeNotes());
     highlightCurrentNotes(true);
+    Q_EMIT practiceRangeChanged();
 }
 
 void Conductor::updateStaffStyling()

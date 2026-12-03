@@ -49,6 +49,8 @@ class Conductor : public QObject, public muse::async::Asyncable, public muse::Co
     Q_PROPERTY(QList<int> expectedNotes READ expectedNotes NOTIFY expectedNoteChanged)
     Q_PROPERTY(QString currentChordName READ currentChordName NOTIFY expectedNoteChanged)
     Q_PROPERTY(QRectF currentChordLogicalRect READ currentChordLogicalRect NOTIFY expectedNoteChanged)
+    Q_PROPERTY(qreal firstChordLogicalCenterX READ firstChordLogicalCenterX NOTIFY practiceRangeChanged)
+    Q_PROPERTY(qreal lastChordLogicalCenterX READ lastChordLogicalCenterX NOTIFY practiceRangeChanged)
 
 public:
     enum PlayMode {
@@ -90,6 +92,8 @@ public:
     QList<int> expectedNotes() const;
     QString currentChordName() const;
     QRectF currentChordLogicalRect() const;
+    qreal firstChordLogicalCenterX() const;
+    qreal lastChordLogicalCenterX() const;
     Q_INVOKABLE void seekToLogicalX(qreal x);
 
 public Q_SLOTS:
@@ -114,6 +118,7 @@ Q_SIGNALS:
     void tempoMultiplierChanged();
     void transposeOffsetChanged();
     void expectedNoteChanged();
+    void practiceRangeChanged();
     void noteMatched(int pitch, bool correct);
 
 private:
@@ -135,6 +140,7 @@ private:
     void applyTempoMultiplier();
     bool hasRequiredNotes(const PracticeChord &chord) const;
     int countPracticeNotes() const;
+    qreal chordLogicalCenterX(const PracticeChord &chord) const;
     std::size_t activeChordIndex() const;
     bool currentPlaybackContext(int &tick, FollowYouTracker::TimingWindow &window) const;
     void syncFollowYouToPlayback();

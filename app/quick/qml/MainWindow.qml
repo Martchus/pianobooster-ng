@@ -341,11 +341,39 @@ ApplicationWindow {
                 anchors.right: vScrollBar.left
                 anchors.bottom: parent.bottom
                 orientation: Qt.Horizontal
-                size: notationView.horizontalScrollbarSize
-                position: notationView.startHorizontalScrollPosition
+
+                readonly property bool usePracticeRange: conductor && conductor.hasScore && conductor.viewMode === 1
+                readonly property real practiceSpan: usePracticeRange
+                                                      ? Math.max(conductor.lastChordLogicalCenterX - conductor.firstChordLogicalCenterX, 0)
+                                                      : 0
+                readonly property real fullSpan: practiceSpan + notationView.width
+                readonly property real practiceThumbSize: fullSpan > 0
+                                                          ? Math.min(1.0, notationView.width / fullSpan)
+                                                          : 0
+                readonly property real minViewportLeft: usePracticeRange
+                                                        ? conductor.firstChordLogicalCenterX - notationView.width / 2.0
+                                                        : 0
+
+                function practicePosition() {
+                    if (!usePracticeRange || fullSpan <= 0) {
+                        return 0;
+                    }
+                    var p = (notationView.viewport.x - minViewportLeft) / fullSpan;
+                    return Math.max(0, Math.min(1 - practiceThumbSize, p));
+                }
+
+                size: usePracticeRange ? practiceThumbSize : notationView.horizontalScrollbarSize
+                position: usePracticeRange ? practicePosition() : notationView.startHorizontalScrollPosition
                 visible: size < 1.0
                 onPositionChanged: {
-                    if (pressed) {
+                    if (!pressed) {
+                        return;
+                    }
+                    if (usePracticeRange) {
+                        var targetLeft = minViewportLeft + position * fullSpan;
+                        notationView.moveCanvas(notationView.viewport.x - targetLeft, 0);
+                        conductor.seekToLogicalX(notationView.centerLogicalX());
+                    } else {
                         notationView.scrollHorizontal(position);
                         if (conductor && conductor.viewMode === 1 && conductor.hasScore) {
                             conductor.seekToLogicalX(notationView.centerLogicalX());
