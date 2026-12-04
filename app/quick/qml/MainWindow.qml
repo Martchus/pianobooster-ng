@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Muse.Ui
 import MuseScore.NotationScene 1.0
 
 ApplicationWindow {
@@ -12,6 +13,13 @@ ApplicationWindow {
     title: conductor && conductor.scoreTitle.length > 0
            ? "PianoBooster NG - " + conductor.scoreTitle
            : "PianoBooster NG"
+
+    // The notation view relies on IMainWindow::screen() for its GUI scaling.
+    // Without this bridge the main window is not associated with the QML window,
+    // so guiScaling() falls back to 1 and the score is painted at the wrong scale.
+    MainWindowBridge {
+        window: window
+    }
 
     header: ToolBar {
         RowLayout {

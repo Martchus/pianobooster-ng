@@ -2,7 +2,6 @@
 
 #include <QMouseEvent>
 #include <QPainter>
-#include <QQuickWindow>
 #include <QWheelEvent>
 
 #include "notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h"
@@ -105,14 +104,10 @@ bool PianoBoosterPaintView::eventFilter(QObject *watched, QEvent *event)
 
 void PianoBoosterPaintView::paint(QPainter *qp)
 {
-    auto dpr = window() ? window()->devicePixelRatio() : 1.0;
-    if (dpr > 1.0) {
-        // In Qt 6 QQuickPaintedItem with high-DPI scaling, QPainter starts with an uncompensated
-        // logical clip rect [0, width(), 0, height()]. When AbstractNotationPaintView scales the
-        // world transform by guiScaling (which equals DPR), items drawn beyond logical width/height
-        // are clipped unless the clip rectangle is adjusted to cover the full backing texture size.
-        qp->setClipRect(QRectF(0.0, 0.0, width() * dpr, height() * dpr));
-    }
+    // QPainter works in logical coordinates here; Qt Quick has already applied the
+    // device pixel ratio to the painter when rendering into the item's texture.
+    // The clip must therefore use the item size in logical pixels, not physical pixels.
+    qp->setClipRect(QRectF(0.0, 0.0, width(), height()));
 
     mu::notation::NotationPaintView::paint(qp);
 }
