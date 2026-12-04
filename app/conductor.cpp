@@ -847,6 +847,15 @@ void Conductor::parseScoreChords()
                     if (el && el->isChord()) {
                         auto *chord = mu::engraving::toChord(el);
                         for (auto *note : chord->notes()) {
+                            // A tie is not a second attack: the second notehead only extends the duration of the
+                            // first note and the key remains pressed. Exclude tied continuations from the practice
+                            // chords so neither practice mode waits for a note that must not be played again and the
+                            // rating does not count it as an additional note. This has to be decided per note because
+                            // only some notes of a chord may be tied; a chord whose notes are all continuations is
+                            // dropped below.
+                            if (note->tieBack()) {
+                                continue;
+                            }
                             chordItem.pitches.push_back(note->pitch());
                             chordItem.staffIndices.push_back(static_cast<int>(staffIdx));
                             chordItem.notePtrs.push_back(note);
