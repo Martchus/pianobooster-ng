@@ -15,10 +15,8 @@
 #include "notation/inotation.h"
 #include "notation/inotationelements.h"
 #include "notation/inotationinteraction.h"
-#include "notation/inotationmidiinput.h"
 #include "notation/inotationplayback.h"
 #include "notation/imasternotation.h"
-#include "midi/midievent.h"
 
 #include "engraving/dom/score.h"
 #include "engraving/dom/staff.h"
@@ -164,6 +162,7 @@ void Conductor::setPracticeHand(int hand)
     if (m_practiceHand != newHand) {
         highlightCurrentNotes(false);
         m_practiceHand = newHand;
+        applyPlaybackNoteFiltering();
         updateStaffStyling();
         m_followYou.setHand(followYouHand(m_practiceHand));
 
@@ -443,6 +442,7 @@ bool Conductor::openFilePath(const QString &filePath)
     m_transposeOffset = 0;
     setupPlaybackListeners();
     parseScoreChords();
+    applyPlaybackNoteFiltering();
     updateStaffStyling();
 
     Q_EMIT scoreChanged();
@@ -569,19 +569,7 @@ void Conductor::resetTranspose()
 
 void Conductor::onNotePlayed(int pitch, int velocity)
 {
-    // Sound note via notation's MIDI input preview pipeline
-    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
-    if (session && session->currentNotation()) {
-        auto notation = session->currentNotation();
-        if (notation->midiInput()) {
-            auto ev = muse::midi::Event();
-            ev.setMessageType(muse::midi::Event::MessageType::ChannelVoice10);
-            ev.setOpcode(muse::midi::Event::Opcode::NoteOn);
-            ev.setNote(static_cast<uint8_t>(pitch));
-            ev.setVelocity7(static_cast<uint8_t>(velocity));
-            notation->midiInput()->onMidiEventReceived(ev);
-        }
-    }
+    Q_UNUSED(velocity)
 
     if (m_practiceChords.empty()) {
         return;
@@ -685,21 +673,6 @@ void Conductor::handleFollowYouNotePlayed(int pitch)
         highlightCurrentNotes(true);
     }
     Q_EMIT expectedNoteChanged();
-}
-
-void Conductor::onNoteReleased(int pitch)
-{
-    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
-    if (session && session->currentNotation()) {
-        auto notation = session->currentNotation();
-        if (notation->midiInput()) {
-            auto ev = muse::midi::Event();
-            ev.setMessageType(muse::midi::Event::MessageType::ChannelVoice10);
-            ev.setOpcode(muse::midi::Event::Opcode::NoteOff);
-            ev.setNote(static_cast<uint8_t>(pitch));
-            notation->midiInput()->onMidiEventReceived(ev);
-        }
-    }
 }
 
 void Conductor::seekToLogicalX(qreal x)
@@ -890,6 +863,52 @@ void Conductor::parseScoreChords()
     m_rating.addTotalNotes(countPracticeNotes());
     highlightCurrentNotes(true);
     Q_EMIT practiceRangeChanged();
+}
+
+bool Conductor::shouldPlayNoteOnStaff(int staffIndex) const
+{
+    switch (m_practiceHand) {
+    case BothHands:
+        return false;
+    case RightHand:
+        return staffIndex != 0;
+    case LeftHand:
+        return staffIndex == 0;
+    }
+    return false;
+}
+
+void Conductor::applyPlaybackNoteFiltering()
+{
+    auto *score = currentScore();
+    if (!score) {
+        return;
+    }
+
+    auto changed = false;
+    score->scanElements([&](mu::engraving::EngravingItem *item) {
+        if (!item->isNote()) {
+            return;
+        }
+        auto *note = mu::engraving::toNote(item);
+        const auto shouldPlay = shouldPlayNoteOnStaff(static_cast<int>(note->staffIdx()));
+        if (note->play() != shouldPlay) {
+            note->setPlay(shouldPlay);
+            changed = true;
+        }
+    });
+    if (!changed) {
+        return;
+    }
+
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    if (!session || !session->currentNotation() || !session->currentNotation()->masterNotation()) {
+        return;
+    }
+    auto playback = session->currentNotation()->masterNotation()->playback();
+    if (playback) {
+        playback->reload();
+    }
 }
 
 void Conductor::updateStaffStyling()

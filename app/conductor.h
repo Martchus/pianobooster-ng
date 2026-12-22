@@ -108,7 +108,6 @@ public Q_SLOTS:
     void transposeDown();
     void resetTranspose();
     void onNotePlayed(int pitch, int velocity);
-    void onNoteReleased(int pitch);
 
 Q_SIGNALS:
     void scoreChanged();
@@ -134,6 +133,8 @@ private:
     };
 
     void parseScoreChords();
+    void applyPlaybackNoteFiltering();
+    bool shouldPlayNoteOnStaff(int staffIndex) const;
     void updateStaffStyling();
     void highlightCurrentNotes(bool active);
     void setupPlaybackListeners();
