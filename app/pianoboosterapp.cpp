@@ -32,8 +32,10 @@
 #include "braille/braillemodule.h"
 #include "engraving/engravingmodule.h"
 #include "notation/notationmodule.h"
+#include "notation/inotationconfiguration.h"
 #include "notationscene/notationscenemodule.h"
 #include "playback/playbackmodule.h"
+#include "playback/iplaybackconfiguration.h"
 #include "project/projectmodule.h"
 #include "project/iprojectconfiguration.h"
 #include "notationscene/inotationsceneconfiguration.h"
@@ -126,6 +128,17 @@ void PianoBoosterApp::doStartupScenario(const muse::modularity::ContextPtr &ctxI
     if (notationSceneConfig) {
         notationSceneConfig->setIsSmoothPanning(true);
         notationSceneConfig->setIsLimitCanvasScrollArea(false);
+    }
+
+    // MIDI input is handled by MidiManager; disable MuseScore's own MIDI input processing so player notes are
+    // neither echoed back through the synth/MIDI out nor turned into note input.
+    auto notationConfig = muse::modularity::globalIoc()->resolve<mu::notation::INotationConfiguration>("notation");
+    if (notationConfig) {
+        notationConfig->setIsMidiInputEnabled(false);
+    }
+    auto playbackConfig = muse::modularity::globalIoc()->resolve<mu::playback::IPlaybackConfiguration>("playback");
+    if (playbackConfig) {
+        playbackConfig->setPlayNotesOnMidiInput(false);
     }
 
     // Configure project migration so older scores open directly without modal prompts
