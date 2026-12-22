@@ -53,7 +53,12 @@ void MidiManager::init()
             updateCurrentOutputDevice();
         });
 
+        m_midiConfiguration->midiOutputVelocityGainChanged().onReceive(this, [this](double) {
+            Q_EMIT outputVelocityGainChanged();
+        });
+
         refreshOutputDevices();
+        Q_EMIT outputVelocityGainChanged();
     }
 }
 
@@ -161,6 +166,18 @@ void MidiManager::setCurrentOutputDevice(const QString &deviceName)
 bool MidiManager::isOutputConnected() const
 {
     return m_midiOutPort && m_midiOutPort->isConnected();
+}
+
+qreal MidiManager::outputVelocityGain() const
+{
+    return m_midiConfiguration ? m_midiConfiguration->midiOutputVelocityGain() : 1.0;
+}
+
+void MidiManager::setOutputVelocityGain(qreal gain)
+{
+    if (m_midiConfiguration) {
+        m_midiConfiguration->setMidiOutputVelocityGain(gain);
+    }
 }
 
 void MidiManager::refreshOutputDevices()

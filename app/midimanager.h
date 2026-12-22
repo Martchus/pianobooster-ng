@@ -22,6 +22,7 @@ class MidiManager : public QObject, public muse::async::Asyncable {
     Q_PROPERTY(QStringList availableOutputDevices READ availableOutputDevices NOTIFY outputDevicesChanged)
     Q_PROPERTY(QString currentOutputDevice READ currentOutputDevice WRITE setCurrentOutputDevice NOTIFY currentOutputDeviceChanged)
     Q_PROPERTY(bool isOutputConnected READ isOutputConnected NOTIFY outputConnectionChanged)
+    Q_PROPERTY(qreal outputVelocityGain READ outputVelocityGain WRITE setOutputVelocityGain NOTIFY outputVelocityGainChanged)
 
 public:
     explicit MidiManager(QObject *parent = nullptr);
@@ -37,6 +38,8 @@ public:
     QString currentOutputDevice() const;
     void setCurrentOutputDevice(const QString &deviceName);
     bool isOutputConnected() const;
+    qreal outputVelocityGain() const;
+    void setOutputVelocityGain(qreal gain);
 
 public Q_SLOTS:
     void refreshDevices();
@@ -53,6 +56,7 @@ Q_SIGNALS:
     void outputDevicesChanged();
     void currentOutputDeviceChanged();
     void outputConnectionChanged();
+    void outputVelocityGainChanged();
     void notePlayed(int pitch, int velocity);
     void noteReleased(int pitch);
 

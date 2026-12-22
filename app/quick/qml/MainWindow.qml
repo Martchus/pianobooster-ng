@@ -197,6 +197,24 @@ ApplicationWindow {
                     }
                 }
 
+                ToolSeparator {}
+
+                Label {
+                    text: "MIDI Gain: " + Math.round((midiManager ? midiManager.outputVelocityGain : 1.0) * 100) + "%"
+                }
+
+                Slider {
+                    id: midiGainSlider
+                    Layout.preferredWidth: 140
+                    from: 0.5
+                    to: 2.0
+                    stepSize: 0.05
+                    value: midiManager ? midiManager.outputVelocityGain : 1.0
+                    onMoved: {
+                        if (midiManager) midiManager.outputVelocityGain = value;
+                    }
+                }
+
                 Item {
                     Layout.fillWidth: true
                 }
