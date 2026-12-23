@@ -4,6 +4,7 @@
 #include <QPainter>
 #include <QWheelEvent>
 
+#include "conductor.h"
 #include "notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h"
 
 namespace PianoBooster {
@@ -12,6 +13,29 @@ PianoBoosterPaintView::PianoBoosterPaintView(QQuickItem *parent)
     : mu::notation::NotationPaintView(parent)
 {
     installEventFilter(this);
+}
+
+Conductor *PianoBoosterPaintView::conductor() const
+{
+    return m_conductor;
+}
+
+void PianoBoosterPaintView::setConductor(Conductor *conductor)
+{
+    if (m_conductor == conductor) {
+        return;
+    }
+    if (m_conductor) {
+        disconnect(m_conductor, nullptr, this, nullptr);
+    }
+    m_conductor = conductor;
+    if (m_conductor) {
+        connect(m_conductor, &Conductor::wrongNotesChanged, this, [this]() {
+            update();
+        });
+    }
+    Q_EMIT conductorChanged();
+    update();
 }
 
 void PianoBoosterPaintView::zoomToPageWidth()
@@ -110,6 +134,38 @@ void PianoBoosterPaintView::paint(QPainter *qp)
     qp->setClipRect(QRectF(0.0, 0.0, width(), height()));
 
     mu::notation::NotationPaintView::paint(qp);
+
+    paintWrongNoteIndicators(qp);
+}
+
+void PianoBoosterPaintView::paintWrongNoteIndicators(QPainter *qp)
+{
+    if (!m_conductor || !m_conductor->hasScore()) {
+        return;
+    }
+
+    const auto &indicators = m_conductor->wrongNoteIndicators();
+    if (indicators.empty()) {
+        return;
+    }
+
+    qp->save();
+    qp->setRenderHint(QPainter::Antialiasing, true);
+
+    for (const auto &ind : indicators) {
+        auto p1 = fromLogical(muse::PointF(ind.canvasX1, ind.canvasY)).toQPointF();
+        auto p2 = fromLogical(muse::PointF(ind.canvasX2, ind.canvasY)).toQPointF();
+
+        auto pen = QPen(QColor(230, 35, 35));
+        pen.setWidthF(3.0);
+        pen.setStyle(ind.isSemitoneAway ? Qt::DotLine : Qt::SolidLine);
+        pen.setCapStyle(Qt::RoundCap);
+        qp->setPen(pen);
+
+        qp->drawLine(p1, p2);
+    }
+
+    qp->restore();
 }
 
 QSGNode *PianoBoosterPaintView::updatePaintNode(QSGNode *old, UpdatePaintNodeData *data)

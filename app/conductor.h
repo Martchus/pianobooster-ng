@@ -32,6 +32,17 @@ class INotation;
 namespace PianoBooster {
 
 /*!
+ * \brief Represents a visual indication for a wrongly played note on the score.
+ */
+struct WrongNoteIndicator {
+    int pitch = 0;
+    bool isSemitoneAway = false;
+    double canvasX1 = 0.0;
+    double canvasX2 = 0.0;
+    double canvasY = 0.0;
+};
+
+/*!
  * \brief The Conductor class coordinates score practice, playback modes, hand selection, and note evaluation.
  */
 class Conductor : public QObject, public muse::async::Asyncable, public muse::Contextable {
@@ -94,6 +105,7 @@ public:
     QRectF currentChordLogicalRect() const;
     qreal firstChordLogicalCenterX() const;
     qreal lastChordLogicalCenterX() const;
+    const std::vector<WrongNoteIndicator> &wrongNoteIndicators() const;
     Q_INVOKABLE void seekToLogicalX(qreal x);
 
 public Q_SLOTS:
@@ -108,6 +120,8 @@ public Q_SLOTS:
     void transposeDown();
     void resetTranspose();
     void onNotePlayed(int pitch, int velocity);
+    void onNoteReleased(int pitch);
+    void clearWrongNotes();
 
 Q_SIGNALS:
     void scoreChanged();
@@ -120,6 +134,7 @@ Q_SIGNALS:
     void expectedNoteChanged();
     void practiceRangeChanged();
     void noteMatched(int pitch, bool correct);
+    void wrongNotesChanged();
 
 private:
     struct PracticeChord {
@@ -147,6 +162,7 @@ private:
     bool currentPlaybackContext(int &tick, FollowYouTracker::TimingWindow &window) const;
     void syncFollowYouToPlayback();
     void handleFollowYouNotePlayed(int pitch);
+    void recordWrongNote(int pitch, std::size_t chordIdx);
     mu::engraving::Score *currentScore() const;
     muse::modularity::ModulesContextIoC *ioc() const
     {
@@ -162,6 +178,7 @@ private:
     std::vector<PracticeChord> m_practiceChords;
     FollowYouTracker m_followYou;
     std::size_t m_currentChordIndex;
+    std::vector<WrongNoteIndicator> m_wrongNoteIndicators;
     QTimer m_tempoDebounceTimer;
     double m_pendingTempoMultiplier;
 };

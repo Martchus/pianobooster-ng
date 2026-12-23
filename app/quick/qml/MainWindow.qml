@@ -229,6 +229,7 @@ ApplicationWindow {
 
             PianoBoosterPaintView {
                 id: notationView
+                conductor: conductor
                 anchors.fill: parent
                 focus: true
 

@@ -168,6 +168,7 @@ void PianoBoosterApp::doStartupScenario(const muse::modularity::ContextPtr &ctxI
     if (m_midiManager) {
         m_midiManager->init();
         QObject::connect(m_midiManager.get(), &MidiManager::notePlayed, m_conductor.get(), &Conductor::onNotePlayed);
+        QObject::connect(m_midiManager.get(), &MidiManager::noteReleased, m_conductor.get(), &Conductor::onNoteReleased);
     }
 
     if (!m_initialFilePath.isEmpty() && m_conductor) {

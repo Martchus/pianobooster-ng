@@ -7,15 +7,21 @@
 
 namespace PianoBooster {
 
+class Conductor;
+
 /*!
  * \brief The PianoBoosterPaintView class provides full-resolution HiDPI texture sizing for score notation.
  */
 class PianoBoosterPaintView : public mu::notation::NotationPaintView {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(PianoBooster::Conductor *conductor READ conductor WRITE setConductor NOTIFY conductorChanged)
 
 public:
     explicit PianoBoosterPaintView(QQuickItem *parent = nullptr);
+
+    Conductor *conductor() const;
+    void setConductor(Conductor *conductor);
 
     Q_INVOKABLE void zoomToPageWidth();
     Q_INVOKABLE void zoomToWholePage();
@@ -31,10 +37,16 @@ public:
 
 Q_SIGNALS:
     void userScrolled();
+    void conductorChanged();
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
     QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *data) override;
+
+private:
+    void paintWrongNoteIndicators(QPainter *qp);
+
+    Conductor *m_conductor = nullptr;
 };
 
 } // namespace PianoBooster

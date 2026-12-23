@@ -28,6 +28,7 @@
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/page.h"
+#include "engraving/dom/utils.h"
 #include "engraving/style/style.h"
 
 namespace PianoBooster {
@@ -374,6 +375,14 @@ qreal Conductor::lastChordLogicalCenterX() const
     return m_practiceChords.empty() ? 0.0 : chordLogicalCenterX(m_practiceChords.back());
 }
 
+/*!
+ * \brief Returns the currently active wrong note indicators to be drawn on the score.
+ */
+const std::vector<WrongNoteIndicator> &Conductor::wrongNoteIndicators() const
+{
+    return m_wrongNoteIndicators;
+}
+
 qreal Conductor::chordLogicalCenterX(const PracticeChord &chord) const
 {
     if (chord.notePtrs.empty()) {
@@ -440,6 +449,7 @@ bool Conductor::openFilePath(const QString &filePath)
 
     m_rating.reset();
     m_transposeOffset = 0;
+    clearWrongNotes();
     setupPlaybackListeners();
     parseScoreChords();
     applyPlaybackNoteFiltering();
@@ -497,6 +507,7 @@ void Conductor::stop()
             chord.completed = false;
         }
         m_followYou.reset();
+        clearWrongNotes();
         highlightCurrentNotes(true);
         Q_EMIT playingChanged();
         Q_EMIT expectedNoteChanged();
@@ -618,6 +629,7 @@ void Conductor::onNotePlayed(int pitch, int velocity)
     }
 
     if (matched) {
+        onNoteReleased(pitch);
         m_rating.addPlayedNotes(1);
         m_rating.calculateAccuracy(true);
         Q_EMIT noteMatched(pitch, true);
@@ -635,6 +647,7 @@ void Conductor::onNotePlayed(int pitch, int velocity)
     } else {
         m_rating.addWrongNotes(1);
         m_rating.calculateAccuracy(true);
+        recordWrongNote(pitch, activeIdx);
         Q_EMIT noteMatched(pitch, false);
     }
 }
@@ -649,10 +662,12 @@ void Conductor::handleFollowYouNotePlayed(int pitch)
     if (!result.matched) {
         m_rating.addWrongNotes(1);
         m_rating.calculateAccuracy(false);
+        recordWrongNote(pitch, m_followYou.currentChordIndex());
         Q_EMIT noteMatched(pitch, false);
         return;
     }
 
+    onNoteReleased(pitch);
     m_rating.addPlayedNotes(1);
     m_rating.calculateAccuracy(false);
     if (result.chordIndex < m_practiceChords.size()) {
@@ -673,6 +688,138 @@ void Conductor::handleFollowYouNotePlayed(int pitch)
         highlightCurrentNotes(true);
     }
     Q_EMIT expectedNoteChanged();
+}
+
+/*!
+ * \brief Handles note release events by removing the visual indication for the released key.
+ */
+void Conductor::onNoteReleased(int pitch)
+{
+    auto it = std::remove_if(m_wrongNoteIndicators.begin(), m_wrongNoteIndicators.end(), [pitch](const WrongNoteIndicator &ind) {
+        return ind.pitch == pitch;
+    });
+    if (it != m_wrongNoteIndicators.end()) {
+        m_wrongNoteIndicators.erase(it, m_wrongNoteIndicators.end());
+        Q_EMIT wrongNotesChanged();
+    }
+}
+
+/*!
+ * \brief Clears all active wrong note indicators.
+ */
+void Conductor::clearWrongNotes()
+{
+    if (!m_wrongNoteIndicators.empty()) {
+        m_wrongNoteIndicators.clear();
+        Q_EMIT wrongNotesChanged();
+    }
+}
+
+/*!
+ * \brief Records a wrongly played note and calculates its score position for visual feedback.
+ */
+void Conductor::recordWrongNote(int pitch, std::size_t chordIdx)
+{
+    if (m_practiceChords.empty() || chordIdx >= m_practiceChords.size()) {
+        return;
+    }
+
+    auto activeIdx = chordIdx;
+    while (activeIdx < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[activeIdx])) {
+        ++activeIdx;
+    }
+    if (activeIdx >= m_practiceChords.size()) {
+        return;
+    }
+
+    const auto &chord = m_practiceChords[activeIdx];
+    if (chord.notePtrs.empty()) {
+        return;
+    }
+
+    auto isNoteRequired = [this, &chord](std::size_t idx) {
+        auto staffIdx = chord.staffIndices[idx];
+        if (m_practiceHand == RightHand && staffIdx != 0) {
+            return false;
+        }
+        if (m_practiceHand == LeftHand && staffIdx == 0) {
+            return false;
+        }
+        return true;
+    };
+
+    auto minDist = std::numeric_limits<int>::max();
+    auto closestStaffIdx = int(0);
+
+    for (auto i = std::size_t(0); i < chord.pitches.size(); ++i) {
+        if (!isNoteRequired(i)) {
+            continue;
+        }
+        auto dist = std::abs(pitch - chord.pitches[i]);
+        if (dist < minDist) {
+            minDist = dist;
+            closestStaffIdx = chord.staffIndices[i];
+        }
+    }
+
+    auto staffIdx = std::size_t(closestStaffIdx);
+    if (m_practiceHand == RightHand) {
+        staffIdx = 0;
+    } else if (m_practiceHand == LeftHand) {
+        staffIdx = 1;
+    }
+
+    auto *score = currentScore();
+    if (!score) {
+        return;
+    }
+
+    if (staffIdx >= score->nstaves()) {
+        staffIdx = 0;
+    }
+
+    auto *note = chord.notePtrs.front();
+    if (!note || !note->chord()) {
+        return;
+    }
+
+    auto *ch = note->chord();
+    auto *measure = ch->measure();
+    if (!measure || !measure->system()) {
+        return;
+    }
+
+    auto *system = measure->system();
+    auto *staff = score->staff(staffIdx);
+    if (!staff) {
+        return;
+    }
+
+    auto spatium = score->style().spatium();
+    auto clef = staff->clef(mu::engraving::Fraction::fromTicks(chord.tick));
+    auto step = mu::engraving::absStep(pitch);
+    auto line = mu::engraving::relStep(step, clef);
+
+    auto canvasY = system->staffCanvasYpage(staffIdx) + line * spatium * 0.5;
+    auto canvasX = ch->canvasPos().x();
+
+    auto indicator = WrongNoteIndicator();
+    indicator.pitch = pitch;
+    indicator.isSemitoneAway = (minDist == 1);
+    indicator.canvasX1 = canvasX - 1.5 * spatium;
+    indicator.canvasX2 = canvasX + 1.5 * spatium;
+    indicator.canvasY = canvasY;
+
+    auto it = std::find_if(m_wrongNoteIndicators.begin(), m_wrongNoteIndicators.end(), [pitch](const WrongNoteIndicator &ind) {
+        return ind.pitch == pitch;
+    });
+    if (it != m_wrongNoteIndicators.end()) {
+        *it = indicator;
+    } else {
+        m_wrongNoteIndicators.push_back(indicator);
+    }
+
+    Q_EMIT wrongNotesChanged();
 }
 
 void Conductor::seekToLogicalX(qreal x)
@@ -700,6 +847,7 @@ void Conductor::seekToLogicalX(qreal x)
     }
 
     if (targetIndex != activeChordIndex()) {
+        clearWrongNotes();
         highlightCurrentNotes(false);
         m_currentChordIndex = targetIndex;
         auto &chord = m_practiceChords[m_currentChordIndex];
