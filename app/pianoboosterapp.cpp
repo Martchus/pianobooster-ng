@@ -97,7 +97,7 @@ QString PianoBoosterApp::mainWindowQmlPath(const QString &platform) const
 bool PianoBoosterApp::loadMainWindow(const muse::modularity::ContextPtr &ctxId)
 {
     m_conductor = std::make_unique<Conductor>(ctxId);
-    m_midiManager = std::make_unique<MidiManager>();
+    m_midiManager = std::make_unique<MidiManager>(ctxId);
 
     auto uiConfig = muse::modularity::globalIoc()->resolve<muse::ui::IUiConfiguration>("ui");
     if (uiConfig) {
@@ -130,15 +130,16 @@ void PianoBoosterApp::doStartupScenario(const muse::modularity::ContextPtr &ctxI
         notationSceneConfig->setIsLimitCanvasScrollArea(false);
     }
 
-    // MIDI input is handled by MidiManager; disable MuseScore's own MIDI input processing so player notes are
-    // neither echoed back through the synth/MIDI out nor turned into note input.
+    // MIDI input is handled by MidiManager; disable MuseScore's own MIDI input port processing so player notes from
+    // the hardware port are not echoed back through the synth/MIDI out nor turned into note input.
     auto notationConfig = muse::modularity::globalIoc()->resolve<mu::notation::INotationConfiguration>("notation");
     if (notationConfig) {
         notationConfig->setIsMidiInputEnabled(false);
     }
+    // Allow preview note playback so on-screen keyboard notes can be sounded through MuseScore's synth pipeline.
     auto playbackConfig = muse::modularity::globalIoc()->resolve<mu::playback::IPlaybackConfiguration>("playback");
     if (playbackConfig) {
-        playbackConfig->setPlayNotesOnMidiInput(false);
+        playbackConfig->setPlayNotesOnMidiInput(true);
     }
 
     // Configure project migration so older scores open directly without modal prompts

@@ -5,6 +5,9 @@
 
 #include "global/modularity/ioc.h"
 #include "midi/midievent.h"
+#include "project/iprojectsession.h"
+#include "notation/inotation.h"
+#include "notation/inotationmidiinput.h"
 
 #include <QDebug>
 
@@ -15,8 +18,9 @@ constexpr auto wrongNoteChannel = uint8_t(15);
 constexpr auto harpsichordProgram = uint8_t(6);
 }
 
-MidiManager::MidiManager(QObject *parent)
+MidiManager::MidiManager(const muse::modularity::ContextPtr &iocCtx, QObject *parent)
     : QObject(parent)
+    , muse::Contextable(iocCtx)
 {
 }
 
@@ -258,9 +262,44 @@ QString MidiManager::outputDeviceName(const muse::midi::MidiDeviceID &deviceId) 
     return QString();
 }
 
+/*!
+ * \brief Plays a note triggered by the on-screen or PC keyboard, sounding the note and notifying conductor.
+ */
 void MidiManager::playKeyboardNote(int pitch, int velocity, bool isPress)
 {
-    if (isPress && velocity > 0) {
+    const auto hasVelocity = isPress && velocity > 0;
+
+    // Send MIDI event to connected MIDI output device if active
+    if (m_midiOutPort && m_midiOutPort->isConnected()) {
+        auto outVelocity = velocity;
+        const auto gain = outputVelocityGain();
+        if (gain != 1.0) {
+            outVelocity = std::clamp(static_cast<int>(std::lround(velocity * gain)), 1, 127);
+        }
+
+        auto ev = muse::midi::Event(hasVelocity ? muse::midi::Event::Opcode::NoteOn : muse::midi::Event::Opcode::NoteOff,
+                                    muse::midi::Event::MessageType::ChannelVoice10);
+        ev.setChannel(0);
+        ev.setNote(static_cast<uint8_t>(pitch));
+        ev.setVelocity7(hasVelocity ? static_cast<uint8_t>(outVelocity) : 0);
+        m_midiOutPort->sendEvent(ev);
+    } else {
+        // Sound note via notation's MIDI preview pipeline if local synth is active
+        auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+        if (session && session->currentNotation()) {
+            auto notation = session->currentNotation();
+            if (notation->midiInput()) {
+                auto ev = muse::midi::Event();
+                ev.setMessageType(muse::midi::Event::MessageType::ChannelVoice10);
+                ev.setOpcode(hasVelocity ? muse::midi::Event::Opcode::NoteOn : muse::midi::Event::Opcode::NoteOff);
+                ev.setNote(static_cast<uint8_t>(pitch));
+                ev.setVelocity7(hasVelocity ? static_cast<uint8_t>(velocity) : 0);
+                notation->midiInput()->onMidiEventReceived(ev);
+            }
+        }
+    }
+
+    if (hasVelocity) {
         Q_EMIT notePlayed(pitch, velocity);
     } else {
         Q_EMIT noteReleased(pitch);
@@ -337,7 +376,7 @@ void MidiManager::onWrongNoteReleased(int pitch)
 }
 
 /*!
- * \brief Stops all sounding notes on the wrong note channel.
+ * \brief Stops all sounding notes on the wrong note channel and keyboard channel.
  */
 void MidiManager::stopAllWrongNotes()
 {
@@ -349,6 +388,9 @@ void MidiManager::stopAllWrongNotes()
     allNotesOff.setChannel(wrongNoteChannel);
     allNotesOff.setIndex(123); // CC#123 All Notes Off
     allNotesOff.setData(0);
+    m_midiOutPort->sendEvent(allNotesOff);
+
+    allNotesOff.setChannel(0);
     m_midiOutPort->sendEvent(allNotesOff);
 }
 

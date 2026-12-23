@@ -5,6 +5,7 @@
 #include <QStringList>
 
 #include "async/asyncable.h"
+#include "global/modularity/ioc.h"
 #include "midi/imidiinport.h"
 #include "midi/imidioutport.h"
 #include "midi/imidiconfiguration.h"
@@ -14,7 +15,7 @@ namespace PianoBooster {
 /*!
  * \brief The MidiManager class discovers MIDI input/output hardware and dispatches note events.
  */
-class MidiManager : public QObject, public muse::async::Asyncable {
+class MidiManager : public QObject, public muse::async::Asyncable, public muse::Contextable {
     Q_OBJECT
     Q_PROPERTY(QStringList availableDevices READ availableDevices NOTIFY devicesChanged)
     Q_PROPERTY(QString currentDevice READ currentDevice WRITE setCurrentDevice NOTIFY currentDeviceChanged)
@@ -25,7 +26,7 @@ class MidiManager : public QObject, public muse::async::Asyncable {
     Q_PROPERTY(qreal outputVelocityGain READ outputVelocityGain WRITE setOutputVelocityGain NOTIFY outputVelocityGainChanged)
 
 public:
-    explicit MidiManager(QObject *parent = nullptr);
+    explicit MidiManager(const muse::modularity::ContextPtr &iocCtx = nullptr, QObject *parent = nullptr);
     ~MidiManager() override;
 
     void init();
@@ -69,6 +70,11 @@ private:
     void updateCurrentOutputDevice();
     void initWrongNoteChannel();
     QString outputDeviceName(const muse::midi::MidiDeviceID &deviceId) const;
+
+    muse::modularity::ModulesContextIoC *ioc() const
+    {
+        return muse::modularity::ioc(iocContext());
+    }
 
     std::shared_ptr<muse::midi::IMidiInPort> m_midiInPort;
     std::shared_ptr<muse::midi::IMidiOutPort> m_midiOutPort;
