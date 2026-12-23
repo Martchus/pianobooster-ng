@@ -48,6 +48,10 @@ public Q_SLOTS:
     void refreshOutputDevices();
     void connectOutputDeviceByIndex(int index);
     void playKeyboardNote(int pitch, int velocity, bool isPress);
+    void playWrongNote(int pitch, int velocity, bool isPress);
+    void onWrongNotePlayed(int pitch, int velocity);
+    void onWrongNoteReleased(int pitch);
+    void stopAllWrongNotes();
 
 Q_SIGNALS:
     void devicesChanged();
@@ -63,6 +67,7 @@ Q_SIGNALS:
 private:
     void handleMidiEvent(muse::midi::tick_t tick, const muse::midi::Event &event);
     void updateCurrentOutputDevice();
+    void initWrongNoteChannel();
     QString outputDeviceName(const muse::midi::MidiDeviceID &deviceId) const;
 
     std::shared_ptr<muse::midi::IMidiInPort> m_midiInPort;

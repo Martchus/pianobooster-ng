@@ -135,6 +135,9 @@ Q_SIGNALS:
     void practiceRangeChanged();
     void noteMatched(int pitch, bool correct);
     void wrongNotesChanged();
+    void wrongNotePlayed(int pitch, int velocity);
+    void wrongNoteReleased(int pitch);
+    void allWrongNotesStopped();
 
 private:
     struct PracticeChord {
@@ -161,7 +164,7 @@ private:
     std::size_t activeChordIndex() const;
     bool currentPlaybackContext(int &tick, FollowYouTracker::TimingWindow &window) const;
     void syncFollowYouToPlayback();
-    void handleFollowYouNotePlayed(int pitch);
+    void handleFollowYouNotePlayed(int pitch, int velocity);
     void recordWrongNote(int pitch, std::size_t chordIdx);
     mu::engraving::Score *currentScore() const;
     muse::modularity::ModulesContextIoC *ioc() const

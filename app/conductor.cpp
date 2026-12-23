@@ -580,14 +580,12 @@ void Conductor::resetTranspose()
 
 void Conductor::onNotePlayed(int pitch, int velocity)
 {
-    Q_UNUSED(velocity)
-
     if (m_practiceChords.empty()) {
         return;
     }
 
     if (m_playMode == FollowYou) {
-        handleFollowYouNotePlayed(pitch);
+        handleFollowYouNotePlayed(pitch, velocity);
         return;
     }
 
@@ -649,10 +647,11 @@ void Conductor::onNotePlayed(int pitch, int velocity)
         m_rating.calculateAccuracy(true);
         recordWrongNote(pitch, activeIdx);
         Q_EMIT noteMatched(pitch, false);
+        Q_EMIT wrongNotePlayed(pitch, velocity);
     }
 }
 
-void Conductor::handleFollowYouNotePlayed(int pitch)
+void Conductor::handleFollowYouNotePlayed(int pitch, int velocity)
 {
     auto tick = int(0);
     auto window = FollowYouTracker::TimingWindow();
@@ -664,6 +663,7 @@ void Conductor::handleFollowYouNotePlayed(int pitch)
         m_rating.calculateAccuracy(false);
         recordWrongNote(pitch, m_followYou.currentChordIndex());
         Q_EMIT noteMatched(pitch, false);
+        Q_EMIT wrongNotePlayed(pitch, velocity);
         return;
     }
 
@@ -701,6 +701,7 @@ void Conductor::onNoteReleased(int pitch)
     if (it != m_wrongNoteIndicators.end()) {
         m_wrongNoteIndicators.erase(it, m_wrongNoteIndicators.end());
         Q_EMIT wrongNotesChanged();
+        Q_EMIT wrongNoteReleased(pitch);
     }
 }
 
@@ -712,6 +713,7 @@ void Conductor::clearWrongNotes()
     if (!m_wrongNoteIndicators.empty()) {
         m_wrongNoteIndicators.clear();
         Q_EMIT wrongNotesChanged();
+        Q_EMIT allWrongNotesStopped();
     }
 }
 

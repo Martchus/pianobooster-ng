@@ -1,10 +1,19 @@
 #include "midimanager.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include "global/modularity/ioc.h"
+#include "midi/midievent.h"
 
 #include <QDebug>
 
 namespace PianoBooster {
+
+namespace {
+constexpr auto wrongNoteChannel = uint8_t(15);
+constexpr auto harpsichordProgram = uint8_t(6);
+}
 
 MidiManager::MidiManager(QObject *parent)
     : QObject(parent)
@@ -59,6 +68,9 @@ void MidiManager::init()
 
         refreshOutputDevices();
         Q_EMIT outputVelocityGainChanged();
+        if (m_midiOutPort->isConnected()) {
+            initWrongNoteChannel();
+        }
     }
 }
 
@@ -216,6 +228,8 @@ void MidiManager::connectOutputDeviceByIndex(int index)
     const auto ret = m_midiOutPort->connect(dev.id);
     if (!ret) {
         qWarning() << "Failed to connect to MIDI output device:" << QString::fromStdString(dev.name);
+    } else {
+        initWrongNoteChannel();
     }
 }
 
@@ -251,6 +265,91 @@ void MidiManager::playKeyboardNote(int pitch, int velocity, bool isPress)
     } else {
         Q_EMIT noteReleased(pitch);
     }
+}
+
+/*!
+ * \brief Configures the dedicated MIDI channel for wrong note feedback with the Harpsichord program.
+ */
+void MidiManager::initWrongNoteChannel()
+{
+    if (!m_midiOutPort || !m_midiOutPort->isConnected()) {
+        return;
+    }
+
+    auto programChange = muse::midi::Event(muse::midi::Event::Opcode::ProgramChange, muse::midi::Event::MessageType::ChannelVoice10);
+    programChange.setChannel(wrongNoteChannel);
+    programChange.setProgram(harpsichordProgram);
+    m_midiOutPort->sendEvent(programChange);
+
+    auto volumeEvent = muse::midi::Event(muse::midi::Event::Opcode::ControlChange, muse::midi::Event::MessageType::ChannelVoice10);
+    volumeEvent.setChannel(wrongNoteChannel);
+    volumeEvent.setIndex(7); // Main Volume (CC#7)
+    volumeEvent.setData(100);
+    m_midiOutPort->sendEvent(volumeEvent);
+}
+
+/*!
+ * \brief Plays or stops a Harpsichord note on the dedicated MIDI channel for a wrongly played note.
+ */
+void MidiManager::playWrongNote(int pitch, int velocity, bool isPress)
+{
+    if (!m_midiOutPort || !m_midiOutPort->isConnected()) {
+        return;
+    }
+
+    if (isPress && velocity > 0) {
+        initWrongNoteChannel();
+
+        auto outVelocity = velocity;
+        const auto gain = outputVelocityGain();
+        if (gain != 1.0) {
+            outVelocity = std::clamp(static_cast<int>(std::lround(velocity * gain)), 1, 127);
+        }
+
+        auto noteOn = muse::midi::Event(muse::midi::Event::Opcode::NoteOn, muse::midi::Event::MessageType::ChannelVoice10);
+        noteOn.setChannel(wrongNoteChannel);
+        noteOn.setNote(static_cast<uint8_t>(pitch));
+        noteOn.setVelocity7(static_cast<uint8_t>(outVelocity));
+        m_midiOutPort->sendEvent(noteOn);
+    } else {
+        auto noteOff = muse::midi::Event(muse::midi::Event::Opcode::NoteOff, muse::midi::Event::MessageType::ChannelVoice10);
+        noteOff.setChannel(wrongNoteChannel);
+        noteOff.setNote(static_cast<uint8_t>(pitch));
+        noteOff.setVelocity7(0);
+        m_midiOutPort->sendEvent(noteOff);
+    }
+}
+
+/*!
+ * \brief Handles wrong note played slot by outputting a Harpsichord note-on event.
+ */
+void MidiManager::onWrongNotePlayed(int pitch, int velocity)
+{
+    playWrongNote(pitch, velocity, true);
+}
+
+/*!
+ * \brief Handles wrong note released slot by outputting a note-off event.
+ */
+void MidiManager::onWrongNoteReleased(int pitch)
+{
+    playWrongNote(pitch, 0, false);
+}
+
+/*!
+ * \brief Stops all sounding notes on the wrong note channel.
+ */
+void MidiManager::stopAllWrongNotes()
+{
+    if (!m_midiOutPort || !m_midiOutPort->isConnected()) {
+        return;
+    }
+
+    auto allNotesOff = muse::midi::Event(muse::midi::Event::Opcode::ControlChange, muse::midi::Event::MessageType::ChannelVoice10);
+    allNotesOff.setChannel(wrongNoteChannel);
+    allNotesOff.setIndex(123); // CC#123 All Notes Off
+    allNotesOff.setData(0);
+    m_midiOutPort->sendEvent(allNotesOff);
 }
 
 void MidiManager::handleMidiEvent(muse::midi::tick_t tick, const muse::midi::Event &event)
