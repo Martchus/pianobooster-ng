@@ -134,7 +134,7 @@ void Conductor::setPlayMode(int mode)
 {
     auto newMode = static_cast<PlayMode>(mode);
     if (m_playMode != newMode) {
-        if (m_followYou.isWaitingForPlayer() && newMode == PlayAlong) {
+        if (m_followYou.isWaitingForPlayer() && newMode != FollowYou) {
             m_followYou.clearWaitingForPlayer();
             auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
             if (playback) {
@@ -147,6 +147,8 @@ void Conductor::setPlayMode(int mode)
         } else {
             m_currentChordIndex = m_followYou.currentChordIndex();
         }
+        applyPlaybackNoteFiltering();
+        updateStaffStyling();
         Q_EMIT playModeChanged();
         Q_EMIT expectedNoteChanged();
     }
@@ -269,14 +271,16 @@ QList<int> Conductor::expectedNotes() const
         const auto &chord = m_practiceChords[activeIdx];
         for (auto i = std::size_t(0); i < chord.pitches.size(); ++i) {
             auto staffIdx = chord.staffIndices[i];
-            if (m_practiceHand == RightHand && staffIdx != 0) {
-                continue;
-            }
-            if (m_practiceHand == LeftHand && staffIdx == 0) {
-                continue;
-            }
-            if (i < chord.matchedNotes.size() && chord.matchedNotes[i]) {
-                continue;
+            if (m_playMode != Listen) {
+                if (m_practiceHand == RightHand && staffIdx != 0) {
+                    continue;
+                }
+                if (m_practiceHand == LeftHand && staffIdx == 0) {
+                    continue;
+                }
+                if (i < chord.matchedNotes.size() && chord.matchedNotes[i]) {
+                    continue;
+                }
             }
             if (!result.contains(chord.pitches[i])) {
                 result.append(chord.pitches[i]);
@@ -580,7 +584,7 @@ void Conductor::resetTranspose()
 
 void Conductor::onNotePlayed(int pitch, int velocity)
 {
-    if (m_practiceChords.empty()) {
+    if (m_playMode == Listen || m_practiceChords.empty()) {
         return;
     }
 
@@ -1032,6 +1036,10 @@ void Conductor::parseScoreChords()
 
 bool Conductor::shouldPlayNoteOnStaff(int staffIndex) const
 {
+    if (m_playMode == Listen) {
+        return true;
+    }
+
     switch (m_practiceHand) {
     case BothHands:
         return false;
@@ -1083,7 +1091,7 @@ void Conductor::updateStaffStyling()
         return;
     }
 
-    const auto inactiveStaff = m_practiceHand == RightHand ? 1 : (m_practiceHand == LeftHand ? 0 : -1);
+    const auto inactiveStaff = m_playMode == Listen ? -1 : (m_practiceHand == RightHand ? 1 : (m_practiceHand == LeftHand ? 0 : -1));
     const auto inactiveColor = muse::draw::Color(170, 170, 170, 140);
     const auto activeColor = muse::draw::Color(0, 0, 0, 255);
 
@@ -1125,11 +1133,13 @@ void Conductor::highlightCurrentNotes(bool active)
 
     for (auto i = std::size_t(0); i < chord.notePtrs.size(); ++i) {
         if (chord.notePtrs[i]) {
-            if (m_practiceHand == RightHand && chord.staffIndices[i] != 0) {
-                continue;
-            }
-            if (m_practiceHand == LeftHand && chord.staffIndices[i] == 0) {
-                continue;
+            if (m_playMode != Listen) {
+                if (m_practiceHand == RightHand && chord.staffIndices[i] != 0) {
+                    continue;
+                }
+                if (m_practiceHand == LeftHand && chord.staffIndices[i] == 0) {
+                    continue;
+                }
             }
             chord.notePtrs[i]->setColor(color);
         }
@@ -1183,6 +1193,10 @@ bool Conductor::currentPlaybackContext(int &tick, FollowYouTracker::TimingWindow
 
 bool Conductor::hasRequiredNotes(const PracticeChord &chord) const
 {
+    if (m_playMode == Listen) {
+        return true;
+    }
+
     for (auto staffIdx : chord.staffIndices) {
         if (m_practiceHand == BothHands) {
             return true;

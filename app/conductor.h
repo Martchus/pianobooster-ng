@@ -65,8 +65,9 @@ class Conductor : public QObject, public muse::async::Asyncable, public muse::Co
 
 public:
     enum PlayMode {
-        PlayAlong = 0,
-        FollowYou = 1
+        Listen = 0,
+        PlayAlong = 1,
+        FollowYou = 2
     };
     Q_ENUM(PlayMode)
 

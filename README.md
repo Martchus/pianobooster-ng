@@ -5,7 +5,7 @@ PianoBooster NG is a rewrite of PianoBooster based on MuseScore. It helps you pr
 ## Features
 
 - Open MIDI, MuseScore, and MusicXML files.
-- Practice with **Play Along** or **Follow You** mode.
+- Practice with **Listen**, **Play Along** or **Follow You** mode.
 - Practice both hands, or only the left or right hand.
 - Use page view or a centered single-line view.
 - Transpose, change tempo, and seek within the score.
@@ -28,6 +28,7 @@ The project uses CMake and Qt 6. See `CMakeLists.txt` and `CMakePresets.json` fo
 - **Complementary playback**: Score playback for the hand you are not practicing, played by MuseScore or sent to MIDI output to accompany you.
 - **Complementary hand**: The hand played by MuseScore/MIDI output when only one practice hand is selected.
 - **Practice hand**: The left or right hand you are playing and the app is evaluating; its score notes are muted in MuseScore playback.
+- **Listen**: Playback mode where all parts of the score are played continuously so the player can listen to the piece before practicing.
 - **Play Along**: Continuous playback mode where the player follows the score without playback waiting for missed notes.
 - **Follow You**: Playback mode that pauses when an expected practice note is missed and resumes when the player plays it.
 - **MIDI Gain**: Multiplier for note velocities sent to an external MIDI output; does not affect local synth playback.

@@ -54,8 +54,8 @@ ApplicationWindow {
 
             ComboBox {
                 id: modeCombo
-                model: ["Play Along", "Follow You"]
-                currentIndex: conductor ? conductor.playMode : 1
+                model: ["Listen", "Play Along", "Follow You"]
+                currentIndex: conductor ? conductor.playMode : 2
                 onActivated: function(index) {
                     if (conductor) conductor.playMode = index;
                 }
@@ -63,12 +63,14 @@ ApplicationWindow {
 
             Label {
                 text: "Hand:"
+                opacity: handCombo.enabled ? 1.0 : 0.5
             }
 
             ComboBox {
                 id: handCombo
                 model: ["Both Hands", "Right Hand", "Left Hand"]
                 currentIndex: conductor ? conductor.practiceHand : 0
+                enabled: conductor ? conductor.playMode !== 0 : true
                 onActivated: function(index) {
                     if (conductor) conductor.practiceHand = index;
                 }
@@ -455,6 +457,7 @@ ApplicationWindow {
                 color: "#CC202020"
                 border.color: "#40FFFFFF"
                 border.width: 1
+                visible: conductor && conductor.hasScore && conductor.playMode !== 0
 
                 ColumnLayout {
                     anchors.fill: parent
