@@ -15,12 +15,12 @@ PianoBoosterPaintView::PianoBoosterPaintView(QQuickItem *parent)
     installEventFilter(this);
 }
 
-Conductor *PianoBoosterPaintView::conductor() const
+Conductor *PianoBoosterPaintView::practiceConductor() const
 {
     return m_conductor;
 }
 
-void PianoBoosterPaintView::setConductor(Conductor *conductor)
+void PianoBoosterPaintView::setPracticeConductor(Conductor *conductor)
 {
     if (m_conductor == conductor) {
         return;
@@ -34,6 +34,7 @@ void PianoBoosterPaintView::setConductor(Conductor *conductor)
             update();
         });
     }
+    Q_EMIT practiceConductorChanged();
     Q_EMIT conductorChanged();
     update();
 }
@@ -150,6 +151,8 @@ void PianoBoosterPaintView::paintWrongNoteIndicators(QPainter *qp)
     }
 
     qp->save();
+    qp->setTransform(QTransform());
+    qp->setClipRect(QRectF(0.0, 0.0, width(), height()));
     qp->setRenderHint(QPainter::Antialiasing, true);
 
     for (const auto &ind : indicators) {

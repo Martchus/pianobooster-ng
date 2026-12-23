@@ -229,11 +229,12 @@ ApplicationWindow {
 
             PianoBoosterPaintView {
                 id: notationView
-                conductor: conductor
+                practiceConductor: conductor
                 anchors.fill: parent
                 focus: true
 
                 Component.onCompleted: {
+                    notationView.practiceConductor = conductor;
                     notationView.load();
                     notationView.forceFocusIn();
                 }
