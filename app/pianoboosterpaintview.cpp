@@ -150,21 +150,18 @@ void PianoBoosterPaintView::paintWrongNoteIndicators(QPainter *qp)
     }
 
     qp->save();
-    qp->setTransform(QTransform());
-    qp->setClipRect(QRectF(0.0, 0.0, width(), height()));
+    qp->setClipping(false);
     qp->setRenderHint(QPainter::Antialiasing, true);
 
     for (const auto &ind : indicators) {
-        auto p1 = fromLogical(muse::PointF(ind.canvasX1, ind.canvasY)).toQPointF();
-        auto p2 = fromLogical(muse::PointF(ind.canvasX2, ind.canvasY)).toQPointF();
-
         auto pen = QPen(QColor(230, 35, 35));
-        pen.setWidthF(3.0);
+        const auto spatiumApprox = (ind.canvasX2 - ind.canvasX1) / 4.0;
+        pen.setWidthF(std::max(2.5, spatiumApprox * 0.25));
         pen.setStyle(ind.isSemitoneAway ? Qt::DotLine : Qt::SolidLine);
         pen.setCapStyle(Qt::RoundCap);
         qp->setPen(pen);
 
-        qp->drawLine(p1, p2);
+        qp->drawLine(QPointF(ind.canvasX1, ind.canvasY), QPointF(ind.canvasX2, ind.canvasY));
     }
 
     qp->restore();

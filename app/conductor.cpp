@@ -823,8 +823,8 @@ void Conductor::recordWrongNote(int pitch, std::size_t chordIdx)
     auto indicator = WrongNoteIndicator();
     indicator.pitch = pitch;
     indicator.isSemitoneAway = (minDist == 1);
-    indicator.canvasX1 = canvasX - 3.5 * spatium;
-    indicator.canvasX2 = canvasX + 3.5 * spatium;
+    indicator.canvasX1 = canvasX - 2.0 * spatium;
+    indicator.canvasX2 = canvasX + 2.0 * spatium;
     indicator.canvasY = canvasY;
 
     auto it = std::find_if(m_wrongNoteIndicators.begin(), m_wrongNoteIndicators.end(), [pitch](const WrongNoteIndicator &ind) {
