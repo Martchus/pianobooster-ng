@@ -279,6 +279,9 @@ ApplicationWindow {
                     function onNoteMatched() {
                         notationView.update();
                     }
+                    function onWrongNotesChanged() {
+                        notationView.update();
+                    }
                 }
 
                 Connections {

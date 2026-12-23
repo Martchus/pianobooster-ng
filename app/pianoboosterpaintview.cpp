@@ -35,7 +35,6 @@ void PianoBoosterPaintView::setPracticeConductor(Conductor *conductor)
         });
     }
     Q_EMIT practiceConductorChanged();
-    Q_EMIT conductorChanged();
     update();
 }
 

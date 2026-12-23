@@ -764,16 +764,18 @@ void Conductor::recordWrongNote(int pitch, std::size_t chordIdx)
         }
     }
 
+    auto *score = currentScore();
+    if (!score) {
+        return;
+    }
+
     auto staffIdx = std::size_t(closestStaffIdx);
     if (m_practiceHand == RightHand) {
         staffIdx = 0;
     } else if (m_practiceHand == LeftHand) {
         staffIdx = 1;
-    }
-
-    auto *score = currentScore();
-    if (!score) {
-        return;
+    } else if (minDist > 12 && score->nstaves() >= 2) {
+        staffIdx = (pitch >= 60) ? 0 : 1;
     }
 
     if (staffIdx >= score->nstaves()) {
@@ -802,14 +804,27 @@ void Conductor::recordWrongNote(int pitch, std::size_t chordIdx)
     auto step = mu::engraving::absStep(pitch);
     auto line = mu::engraving::relStep(step, clef);
 
-    auto canvasY = system->staffCanvasYpage(staffIdx) + line * spatium * 0.5;
+    auto canvasY = double(0.0);
+    auto *refNote = static_cast<mu::engraving::Note *>(nullptr);
+    for (auto i = std::size_t(0); i < chord.notePtrs.size(); ++i) {
+        if (chord.staffIndices[i] == static_cast<int>(staffIdx) && chord.notePtrs[i]) {
+            refNote = chord.notePtrs[i];
+            break;
+        }
+    }
+    if (refNote) {
+        canvasY = refNote->canvasPos().y() + (line - refNote->line()) * spatium * 0.5;
+    } else {
+        canvasY = system->staffCanvasYpage(staffIdx) + line * spatium * 0.5;
+    }
+
     auto canvasX = ch->canvasPos().x();
 
     auto indicator = WrongNoteIndicator();
     indicator.pitch = pitch;
     indicator.isSemitoneAway = (minDist == 1);
-    indicator.canvasX1 = canvasX - 1.5 * spatium;
-    indicator.canvasX2 = canvasX + 1.5 * spatium;
+    indicator.canvasX1 = canvasX - 3.5 * spatium;
+    indicator.canvasX2 = canvasX + 3.5 * spatium;
     indicator.canvasY = canvasY;
 
     auto it = std::find_if(m_wrongNoteIndicators.begin(), m_wrongNoteIndicators.end(), [pitch](const WrongNoteIndicator &ind) {
