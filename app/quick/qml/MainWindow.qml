@@ -62,6 +62,21 @@ ApplicationWindow {
             }
 
             Label {
+                text: "Instrument:"
+                opacity: instrumentCombo.enabled ? 1.0 : 0.5
+            }
+
+            ComboBox {
+                id: instrumentCombo
+                model: conductor ? conductor.availableInstruments : []
+                currentIndex: conductor ? conductor.currentInstrumentIndex : 0
+                enabled: conductor && conductor.hasScore && conductor.availableInstruments.length > 1
+                onActivated: function(index) {
+                    if (conductor) conductor.currentInstrumentIndex = index;
+                }
+            }
+
+            Label {
                 text: "Hand:"
                 opacity: handCombo.enabled ? 1.0 : 0.5
             }
@@ -70,7 +85,7 @@ ApplicationWindow {
                 id: handCombo
                 model: ["Both Hands", "Right Hand", "Left Hand"]
                 currentIndex: conductor ? conductor.practiceHand : 0
-                enabled: conductor ? conductor.playMode !== 0 : true
+                enabled: conductor ? conductor.playMode !== 0 && conductor.selectedInstrumentStaffCount > 1 : true
                 onActivated: function(index) {
                     if (conductor) conductor.practiceHand = index;
                 }

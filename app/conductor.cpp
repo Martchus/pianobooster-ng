@@ -19,6 +19,8 @@
 #include "notation/imasternotation.h"
 
 #include "engraving/dom/score.h"
+#include "engraving/dom/part.h"
+#include "engraving/dom/instrument.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/segment.h"
@@ -87,6 +89,7 @@ Conductor::Conductor(const muse::modularity::ContextPtr &iocCtx, QObject *parent
     , muse::Contextable(iocCtx)
     , m_playMode(FollowYou)
     , m_practiceHand(BothHands)
+    , m_currentInstrumentIndex(0)
     , m_viewMode(LineMode)
     , m_transposeOffset(0)
     , m_currentChordIndex(0)
@@ -161,6 +164,9 @@ int Conductor::practiceHand() const
 
 void Conductor::setPracticeHand(int hand)
 {
+    if (selectedInstrumentStaffCount() <= 1 && hand != BothHands) {
+        return;
+    }
     auto newHand = static_cast<PracticeHand>(hand);
     if (m_practiceHand != newHand) {
         highlightCurrentNotes(false);
@@ -176,6 +182,155 @@ void Conductor::setPracticeHand(int hand)
         Q_EMIT practiceHandChanged();
         Q_EMIT expectedNoteChanged();
     }
+}
+
+/*!
+ * \brief Returns the list of display names for instruments/parts available in the loaded score.
+ */
+QStringList Conductor::availableInstruments() const
+{
+    return m_availableInstruments;
+}
+
+/*!
+ * \brief Returns the index of the currently active instrument/part.
+ */
+int Conductor::currentInstrumentIndex() const
+{
+    return m_currentInstrumentIndex;
+}
+
+/*!
+ * \brief Sets the active instrument/part to practice.
+ */
+void Conductor::setCurrentInstrumentIndex(int index)
+{
+    auto *score = currentScore();
+    if (!score || score->parts().empty()) {
+        return;
+    }
+    if (index < 0 || static_cast<std::size_t>(index) >= score->parts().size()) {
+        return;
+    }
+    if (m_currentInstrumentIndex != index) {
+        highlightCurrentNotes(false);
+        m_currentInstrumentIndex = index;
+        clearWrongNotes();
+
+        auto *part = currentPart();
+        if (part && part->nstaves() <= 1 && m_practiceHand != BothHands) {
+            m_practiceHand = BothHands;
+            m_followYou.setHand(FollowYouTracker::Hand::Both);
+            Q_EMIT practiceHandChanged();
+        }
+
+        parseScoreChords();
+        applyPlaybackNoteFiltering();
+        updateStaffStyling();
+
+        if (m_playMode == FollowYou && isPlaying()) {
+            syncFollowYouToPlayback();
+        }
+
+        Q_EMIT currentInstrumentIndexChanged();
+        Q_EMIT expectedNoteChanged();
+    }
+}
+
+/*!
+ * \brief Returns the number of staves in the currently selected instrument.
+ */
+int Conductor::selectedInstrumentStaffCount() const
+{
+    auto *part = currentPart();
+    return part ? static_cast<int>(part->nstaves()) : 0;
+}
+
+/*!
+ * \brief Returns the Part object corresponding to the currently selected instrument.
+ */
+mu::engraving::Part *Conductor::currentPart() const
+{
+    auto *score = currentScore();
+    if (!score || score->parts().empty()) {
+        return nullptr;
+    }
+    if (m_currentInstrumentIndex < 0 || static_cast<std::size_t>(m_currentInstrumentIndex) >= score->parts().size()) {
+        return score->parts().front();
+    }
+    return score->parts()[static_cast<std::size_t>(m_currentInstrumentIndex)];
+}
+
+/*!
+ * \brief Populates the list of available instruments from the score parts, disambiguating duplicates.
+ */
+void Conductor::updateAvailableInstruments()
+{
+    m_availableInstruments.clear();
+    auto *score = currentScore();
+    if (!score || score->parts().empty()) {
+        m_currentInstrumentIndex = 0;
+        Q_EMIT availableInstrumentsChanged();
+        Q_EMIT currentInstrumentIndexChanged();
+        return;
+    }
+
+    auto rawNames = QStringList();
+    rawNames.reserve(static_cast<qsizetype>(score->parts().size()));
+    auto nameCounts = QHash<QString, int>();
+
+    for (auto i = std::size_t(0); i < score->parts().size(); ++i) {
+        auto *part = score->parts()[i];
+        auto name = QString();
+        if (part) {
+            name = part->partName().toQString().trimmed();
+            if (name.isEmpty()) {
+                name = part->instrumentName().toQString().trimmed();
+            }
+            if (name.isEmpty() && part->instrument()) {
+                name = part->instrument()->trackName().toQString().trimmed();
+            }
+        }
+        if (name.isEmpty()) {
+            name = tr("Instrument %1").arg(i + 1);
+        }
+        rawNames.append(name);
+        nameCounts[name]++;
+    }
+
+    // Number duplicate instrument names sequentially so each instrument can be selected separately
+    auto nameOccurrences = QHash<QString, int>();
+    for (const auto &rawName : rawNames) {
+        if (nameCounts.value(rawName) > 1) {
+            auto occurrence = ++nameOccurrences[rawName];
+            m_availableInstruments.append(tr("%1 %2").arg(rawName).arg(occurrence));
+        } else {
+            m_availableInstruments.append(rawName);
+        }
+    }
+
+    // Default to the first keyboard/piano instrument, or the first instrument if none found
+    auto defaultIndex = int(0);
+    for (auto i = std::size_t(0); i < score->parts().size(); ++i) {
+        auto *part = score->parts()[i];
+        if (!part) {
+            continue;
+        }
+        const auto prog = part->midiProgram();
+        const auto isPianoPatch = (prog >= 0 && prog <= 7);
+        const auto family = part->familyId().toQString().toLower();
+        const auto isPianoFamily = (family == QStringLiteral("keyboards") || family == QStringLiteral("piano"));
+        const auto isPianoName = rawNames.at(static_cast<qsizetype>(i)).contains(QStringLiteral("piano"), Qt::CaseInsensitive);
+        const auto isGrandStaff = (part->nstaves() >= 2);
+        if (isPianoPatch || isPianoFamily || isPianoName || isGrandStaff) {
+            defaultIndex = static_cast<int>(i);
+            break;
+        }
+    }
+
+    m_currentInstrumentIndex = defaultIndex;
+    Q_EMIT availableInstrumentsChanged();
+    Q_EMIT currentInstrumentIndexChanged();
 }
 
 int Conductor::viewMode() const
@@ -267,11 +422,12 @@ QList<int> Conductor::expectedNotes() const
         ++activeIdx;
     }
 
+    const auto isSingleStaff = (selectedInstrumentStaffCount() <= 1);
     if (activeIdx < m_practiceChords.size()) {
         const auto &chord = m_practiceChords[activeIdx];
         for (auto i = std::size_t(0); i < chord.pitches.size(); ++i) {
             auto staffIdx = chord.staffIndices[i];
-            if (m_playMode != Listen) {
+            if (m_playMode != Listen && !isSingleStaff) {
                 if (m_practiceHand == RightHand && staffIdx != 0) {
                     continue;
                 }
@@ -352,21 +508,30 @@ QRectF Conductor::currentChordLogicalRect() const
     auto spatium = score->style().spatium();
     auto noteX = ch->canvasPos().x();
 
-    auto systemBottomY = double(0.0);
-    for (auto i = std::size_t(0); i < score->nstaves(); ++i) {
+    auto *activePart = currentPart();
+    auto topStaffIdx = activePart && !activePart->staves().empty()
+        ? activePart->staves().front()->idx()
+        : mu::engraving::staff_idx_t(0);
+    auto bottomStaffIdx = activePart && !activePart->staves().empty()
+        ? activePart->staves().back()->idx()
+        : mu::engraving::staff_idx_t(0);
+
+    auto topY = system->staffCanvasYpage(topStaffIdx) - 2.0 * spatium;
+    auto bottomY = system->staffCanvasYpage(bottomStaffIdx) + 6.0 * spatium;
+    for (auto i = topStaffIdx; i <= bottomStaffIdx && i < score->nstaves(); ++i) {
         auto *ss = system->staff(i);
         if (ss && ss->show()) {
-            systemBottomY = ss->bbox().bottom();
+            bottomY = std::max(bottomY, system->staffCanvasYpage(i) + ss->bbox().bottom());
         }
     }
 
     auto x = noteX - spatium;
-    auto y = system->staffCanvasYpage(0) - 3.0 * spatium;
+    auto y = topY;
     auto w = 0.4 * spatium;
-    auto h = systemBottomY + 6.0 * spatium;
+    auto h = std::max(bottomY - topY, 10.0);
 
     qWarning() << "currentChordLogicalRect:" << x << y << w << h;
-    return QRectF(x, y, std::max(w, 2.0), std::max(h, 10.0));
+    return QRectF(x, y, std::max(w, 2.0), h);
 }
 
 qreal Conductor::firstChordLogicalCenterX() const
@@ -454,6 +619,13 @@ bool Conductor::openFilePath(const QString &filePath)
     m_rating.reset();
     m_transposeOffset = 0;
     clearWrongNotes();
+    updateAvailableInstruments();
+    auto *part = currentPart();
+    if (part && part->nstaves() <= 1 && m_practiceHand != BothHands) {
+        m_practiceHand = BothHands;
+        m_followYou.setHand(FollowYouTracker::Hand::Both);
+        Q_EMIT practiceHandChanged();
+    }
     setupPlaybackListeners();
     parseScoreChords();
     applyPlaybackNoteFiltering();
@@ -604,7 +776,11 @@ void Conductor::onNotePlayed(int pitch, int velocity)
     auto &currentChord = m_practiceChords[activeIdx];
     auto matched = bool(false);
 
-    auto isNoteRequired = [this, &currentChord](std::size_t idx) {
+    const auto isSingleStaff = (selectedInstrumentStaffCount() <= 1);
+    auto isNoteRequired = [this, isSingleStaff, &currentChord](std::size_t idx) {
+        if (isSingleStaff) {
+            return true;
+        }
         auto staffIdx = currentChord.staffIndices[idx];
         if (m_practiceHand == RightHand && staffIdx != 0) {
             return false;
@@ -743,7 +919,11 @@ void Conductor::recordWrongNote(int pitch, std::size_t chordIdx)
         return;
     }
 
-    auto isNoteRequired = [this, &chord](std::size_t idx) {
+    const auto isSingleStaff = (selectedInstrumentStaffCount() <= 1);
+    auto isNoteRequired = [this, isSingleStaff, &chord](std::size_t idx) {
+        if (isSingleStaff) {
+            return true;
+        }
         auto staffIdx = chord.staffIndices[idx];
         if (m_practiceHand == RightHand && staffIdx != 0) {
             return false;
@@ -773,17 +953,34 @@ void Conductor::recordWrongNote(int pitch, std::size_t chordIdx)
         return;
     }
 
-    auto staffIdx = std::size_t(closestStaffIdx);
-    if (m_practiceHand == RightHand) {
-        staffIdx = 0;
-    } else if (m_practiceHand == LeftHand) {
-        staffIdx = 1;
-    } else if (minDist > 12 && score->nstaves() >= 2) {
-        staffIdx = (pitch >= 60) ? 0 : 1;
+    auto *activePart = currentPart();
+    auto globalStaffIdx = mu::engraving::staff_idx_t(0);
+    auto targetRStaff = closestStaffIdx;
+
+    if (activePart && !activePart->staves().empty()) {
+        if (isSingleStaff || m_practiceHand == RightHand) {
+            globalStaffIdx = activePart->staves().front()->idx();
+            targetRStaff = 0;
+        } else if (m_practiceHand == LeftHand) {
+            globalStaffIdx = activePart->staves().back()->idx();
+            targetRStaff = static_cast<int>(activePart->staves().size() - 1);
+        } else if (minDist > 12 && activePart->staves().size() >= 2) {
+            if (pitch >= 60) {
+                globalStaffIdx = activePart->staves().front()->idx();
+                targetRStaff = 0;
+            } else {
+                globalStaffIdx = activePart->staves()[1]->idx();
+                targetRStaff = 1;
+            }
+        } else {
+            auto clampedRStaff = std::clamp<int>(closestStaffIdx, 0, static_cast<int>(activePart->staves().size() - 1));
+            globalStaffIdx = activePart->staves()[static_cast<std::size_t>(clampedRStaff)]->idx();
+            targetRStaff = clampedRStaff;
+        }
     }
 
-    if (staffIdx >= score->nstaves()) {
-        staffIdx = 0;
+    if (globalStaffIdx >= score->nstaves()) {
+        globalStaffIdx = 0;
     }
 
     auto *note = chord.notePtrs.front();
@@ -798,7 +995,7 @@ void Conductor::recordWrongNote(int pitch, std::size_t chordIdx)
     }
 
     auto *system = measure->system();
-    auto *staff = score->staff(staffIdx);
+    auto *staff = score->staff(globalStaffIdx);
     if (!staff) {
         return;
     }
@@ -811,7 +1008,7 @@ void Conductor::recordWrongNote(int pitch, std::size_t chordIdx)
     auto canvasY = double(0.0);
     auto *refNote = static_cast<mu::engraving::Note *>(nullptr);
     for (auto i = std::size_t(0); i < chord.notePtrs.size(); ++i) {
-        if (chord.staffIndices[i] == static_cast<int>(staffIdx) && chord.notePtrs[i]) {
+        if (chord.staffIndices[i] == targetRStaff && chord.notePtrs[i]) {
             refNote = chord.notePtrs[i];
             break;
         }
@@ -819,7 +1016,7 @@ void Conductor::recordWrongNote(int pitch, std::size_t chordIdx)
     if (refNote) {
         canvasY = refNote->canvasPos().y() + (line - refNote->line()) * spatium * 0.5;
     } else {
-        canvasY = system->staffCanvasYpage(staffIdx) + line * spatium * 0.5;
+        canvasY = system->staffCanvasYpage(globalStaffIdx) + line * spatium * 0.5;
     }
 
     auto canvasX = ch->canvasPos().x();
@@ -976,13 +1173,24 @@ void Conductor::parseScoreChords()
         return;
     }
 
+    auto *activePart = currentPart();
+    if (!activePart) {
+        Q_EMIT practiceRangeChanged();
+        return;
+    }
+
     for (auto *m = score->firstMeasure(); m; m = m->nextMeasure()) {
         for (auto *s = m->first(mu::engraving::SegmentType::ChordRest); s; s = s->next(mu::engraving::SegmentType::ChordRest)) {
             auto chordItem = PracticeChord();
             chordItem.tick = s->tick().ticks();
             chordItem.canvasX = s->canvasPos().x();
 
-            for (auto staffIdx = mu::engraving::staff_idx_t(0); staffIdx < score->nstaves(); ++staffIdx) {
+            for (auto *staff : activePart->staves()) {
+                if (!staff) {
+                    continue;
+                }
+                const auto staffIdx = staff->idx();
+                const auto rstaff = staff->rstaff();
                 for (auto voice = std::size_t(0); voice < mu::engraving::VOICES; ++voice) {
                     auto track = staffIdx * mu::engraving::VOICES + voice;
                     auto *el = s->element(track);
@@ -999,7 +1207,7 @@ void Conductor::parseScoreChords()
                                 continue;
                             }
                             chordItem.pitches.push_back(note->pitch());
-                            chordItem.staffIndices.push_back(static_cast<int>(staffIdx));
+                            chordItem.staffIndices.push_back(static_cast<int>(rstaff));
                             chordItem.notePtrs.push_back(note);
                         }
                     }
@@ -1040,13 +1248,35 @@ bool Conductor::shouldPlayNoteOnStaff(int staffIndex) const
         return true;
     }
 
+    auto *score = currentScore();
+    if (!score || staffIndex < 0 || static_cast<std::size_t>(staffIndex) >= score->nstaves()) {
+        return true;
+    }
+
+    auto *staff = score->staff(static_cast<mu::engraving::staff_idx_t>(staffIndex));
+    if (!staff) {
+        return true;
+    }
+
+    auto *activePart = currentPart();
+    if (!activePart || staff->part() != activePart) {
+        // Other instruments have complementary playback via MuseScore/MIDI-out
+        return true;
+    }
+
+    // Single-staff instrument being practiced is muted in playback
+    if (activePart->nstaves() <= 1) {
+        return false;
+    }
+
+    const auto rstaff = staff->rstaff();
     switch (m_practiceHand) {
     case BothHands:
         return false;
     case RightHand:
-        return staffIndex != 0;
+        return rstaff != 0;
     case LeftHand:
-        return staffIndex == 0;
+        return rstaff == 0;
     }
     return false;
 }
@@ -1091,17 +1321,38 @@ void Conductor::updateStaffStyling()
         return;
     }
 
-    const auto inactiveStaff = m_playMode == Listen ? -1 : (m_practiceHand == RightHand ? 1 : (m_practiceHand == LeftHand ? 0 : -1));
+    auto *activePart = currentPart();
     const auto inactiveColor = muse::draw::Color(170, 170, 170, 140);
     const auto activeColor = muse::draw::Color(0, 0, 0, 255);
+
+    auto isStaffActive = [this, score, activePart](mu::engraving::staff_idx_t staffIdx) {
+        if (m_playMode == Listen) {
+            return true;
+        }
+        auto *staff = score->staff(staffIdx);
+        if (!staff || !activePart || staff->part() != activePart) {
+            return false;
+        }
+        if (activePart->nstaves() <= 1) {
+            return true;
+        }
+        const auto rstaff = staff->rstaff();
+        if (m_practiceHand == RightHand) {
+            return rstaff == 0;
+        }
+        if (m_practiceHand == LeftHand) {
+            return rstaff != 0;
+        }
+        return true;
+    };
 
     for (auto staffIdx = mu::engraving::staff_idx_t(0); staffIdx < score->nstaves(); ++staffIdx) {
         auto *staff = score->staff(staffIdx);
         if (!staff) {
             continue;
         }
-        const auto isInactive = inactiveStaff >= 0 && staffIdx == static_cast<mu::engraving::staff_idx_t>(inactiveStaff);
-        staff->setColor(mu::engraving::Fraction(0, 1), isInactive ? inactiveColor : activeColor);
+        const auto active = isStaffActive(staffIdx);
+        staff->setColor(mu::engraving::Fraction(0, 1), active ? activeColor : inactiveColor);
     }
 
     score->scanElements([&](mu::engraving::EngravingItem *item) {
@@ -1109,8 +1360,8 @@ void Conductor::updateStaffStyling()
         if (staffIdx >= score->nstaves()) {
             return;
         }
-        const auto isInactive = inactiveStaff >= 0 && staffIdx == static_cast<mu::engraving::staff_idx_t>(inactiveStaff);
-        item->setColor(isInactive ? inactiveColor : activeColor);
+        const auto active = isStaffActive(staffIdx);
+        item->setColor(active ? activeColor : inactiveColor);
     });
 }
 
@@ -1131,9 +1382,10 @@ void Conductor::highlightCurrentNotes(bool active)
         ? muse::draw::Color(30, 120, 240) // Blue active indicator
         : muse::draw::Color(0, 0, 0);
 
+    const auto isSingleStaff = (selectedInstrumentStaffCount() <= 1);
     for (auto i = std::size_t(0); i < chord.notePtrs.size(); ++i) {
         if (chord.notePtrs[i]) {
-            if (m_playMode != Listen) {
+            if (m_playMode != Listen && !isSingleStaff) {
                 if (m_practiceHand == RightHand && chord.staffIndices[i] != 0) {
                     continue;
                 }
@@ -1193,7 +1445,7 @@ bool Conductor::currentPlaybackContext(int &tick, FollowYouTracker::TimingWindow
 
 bool Conductor::hasRequiredNotes(const PracticeChord &chord) const
 {
-    if (m_playMode == Listen) {
+    if (m_playMode == Listen || selectedInstrumentStaffCount() <= 1) {
         return true;
     }
 
@@ -1214,13 +1466,16 @@ bool Conductor::hasRequiredNotes(const PracticeChord &chord) const
 int Conductor::countPracticeNotes() const
 {
     auto total = int(0);
+    const auto isSingleStaff = (selectedInstrumentStaffCount() <= 1);
     for (const auto &chord : m_practiceChords) {
         for (auto staffIdx : chord.staffIndices) {
-            if (m_practiceHand == RightHand && staffIdx != 0) {
-                continue;
-            }
-            if (m_practiceHand == LeftHand && staffIdx == 0) {
-                continue;
+            if (!isSingleStaff) {
+                if (m_practiceHand == RightHand && staffIdx != 0) {
+                    continue;
+                }
+                if (m_practiceHand == LeftHand && staffIdx == 0) {
+                    continue;
+                }
             }
             ++total;
         }

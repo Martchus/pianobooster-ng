@@ -23,6 +23,7 @@ namespace mu::engraving {
 class Score;
 class Note;
 class Chord;
+class Part;
 } // namespace mu::engraving
 
 namespace mu::notation {
@@ -53,6 +54,9 @@ class Conductor : public QObject, public muse::async::Asyncable, public muse::Co
     Q_PROPERTY(bool isPlaying READ isPlaying NOTIFY playingChanged)
     Q_PROPERTY(int playMode READ playMode WRITE setPlayMode NOTIFY playModeChanged)
     Q_PROPERTY(int practiceHand READ practiceHand WRITE setPracticeHand NOTIFY practiceHandChanged)
+    Q_PROPERTY(QStringList availableInstruments READ availableInstruments NOTIFY availableInstrumentsChanged)
+    Q_PROPERTY(int currentInstrumentIndex READ currentInstrumentIndex WRITE setCurrentInstrumentIndex NOTIFY currentInstrumentIndexChanged)
+    Q_PROPERTY(int selectedInstrumentStaffCount READ selectedInstrumentStaffCount NOTIFY currentInstrumentIndexChanged)
     Q_PROPERTY(int viewMode READ viewMode WRITE setViewMode NOTIFY viewModeChanged)
     Q_PROPERTY(qreal tempoMultiplier READ tempoMultiplier WRITE setTempoMultiplier NOTIFY tempoMultiplierChanged)
     Q_PROPERTY(int transposeOffset READ transposeOffset NOTIFY transposeOffsetChanged)
@@ -95,6 +99,10 @@ public:
     void setPlayMode(int mode);
     int practiceHand() const;
     void setPracticeHand(int hand);
+    QStringList availableInstruments() const;
+    int currentInstrumentIndex() const;
+    void setCurrentInstrumentIndex(int index);
+    int selectedInstrumentStaffCount() const;
     int viewMode() const;
     void setViewMode(int mode);
     qreal tempoMultiplier() const;
@@ -129,6 +137,8 @@ Q_SIGNALS:
     void playingChanged();
     void playModeChanged();
     void practiceHandChanged();
+    void availableInstrumentsChanged();
+    void currentInstrumentIndexChanged();
     void viewModeChanged();
     void tempoMultiplierChanged();
     void transposeOffsetChanged();
@@ -167,6 +177,8 @@ private:
     void syncFollowYouToPlayback();
     void handleFollowYouNotePlayed(int pitch, int velocity);
     void recordWrongNote(int pitch, std::size_t chordIdx);
+    void updateAvailableInstruments();
+    mu::engraving::Part *currentPart() const;
     mu::engraving::Score *currentScore() const;
     muse::modularity::ModulesContextIoC *ioc() const
     {
@@ -176,6 +188,8 @@ private:
     Rating m_rating;
     PlayMode m_playMode;
     PracticeHand m_practiceHand;
+    QStringList m_availableInstruments;
+    int m_currentInstrumentIndex;
     ViewMode m_viewMode;
     int m_transposeOffset;
     QString m_scoreTitle;

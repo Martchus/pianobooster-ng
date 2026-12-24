@@ -5,6 +5,7 @@ PianoBooster NG is a rewrite of PianoBooster based on MuseScore. It helps you pr
 ## Features
 
 - Open MIDI, MuseScore, and MusicXML files.
+- Select which instrument/part to practice in multi-instrument scores.
 - Practice with **Listen**, **Play Along** or **Follow You** mode.
 - Practice both hands, or only the left or right hand.
 - Use page view or a centered single-line view.
@@ -15,7 +16,9 @@ PianoBooster NG is a rewrite of PianoBooster based on MuseScore. It helps you pr
 
 ## Practice Behaviour
 
-The selected practice hand is meant to be played by you. MuseScore only performs **complementary playback** for the other hand. When practicing both hands, MuseScore plays no score notes automatically, and player input is not echoed through MuseScore's synth or MIDI output.
+The selected instrument and practice hand are meant to be played by you. In multi-instrument pieces, you can select which instrument/part to play; instruments not being played by you continue to have complementary playback via MuseScore or MIDI-out. If a score contains multiple instances of the same instrument (e.g. two Grand Pianos), each instance can be selected individually.
+
+MuseScore only performs **complementary playback** for the other hand and accompanying instruments. When practicing both hands of the selected instrument, MuseScore plays no notes for that instrument automatically, and player input is not echoed through MuseScore's synth or MIDI output.
 
 When a MIDI output device is connected, playback is routed exclusively through MIDI and the local synth output is silenced. Output automatically returns to the local synth when switching to “No device” or when the MIDI device is disconnected. The **MIDI Gain** slider controls the velocity sent to the external MIDI instrument.
 
@@ -25,9 +28,10 @@ The project uses CMake and Qt 6. See `CMakeLists.txt` and `CMakePresets.json` fo
 
 ## Glossary
 
-- **Complementary playback**: Score playback for the hand you are not practicing, played by MuseScore or sent to MIDI output to accompany you.
+- **Complementary playback**: Score playback for the instrument and hand you are not practicing, played by MuseScore or sent to MIDI output to accompany you.
 - **Complementary hand**: The hand played by MuseScore/MIDI output when only one practice hand is selected.
 - **Practice hand**: The left or right hand you are playing and the app is evaluating; its score notes are muted in MuseScore playback.
+- **Instrument / Part selection**: Option to choose which instrument/part in a multi-instrument score to practice, allowing other instruments to serve as accompaniment.
 - **Listen**: Playback mode where all parts of the score are played continuously so the player can listen to the piece before practicing.
 - **Play Along**: Continuous playback mode where the player follows the score without playback waiting for missed notes.
 - **Follow You**: Playback mode that pauses when an expected practice note is missed and resumes when the player plays it.
