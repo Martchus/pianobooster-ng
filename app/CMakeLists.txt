@@ -10,6 +10,7 @@ set(META_HAS_WIDGETS_GUI ON)
 
 set(HEADER_FILES
     pianoboosterapp.h
+    appinfo.h
     conductor.h
     followyoutracker.h
     midimanager.h
@@ -20,6 +21,7 @@ set(HEADER_FILES
 set(SRC_FILES
     main.cpp
     pianoboosterapp.cpp
+    appinfo.cpp
     conductor.cpp
     followyoutracker.cpp
     midimanager.cpp
@@ -33,6 +35,23 @@ set(QML_MAIN_FILES quick/qml/MainWindow.qml)
 set(QML_MAIN_SOURCE_FILES
     pianoboosterpaintview.h
     pianoboosterpaintview.cpp
+)
+
+# declare required icons; used when bundling icon themes
+set(REQUIRED_ICONS
+    document-open-symbolic
+    media-playback-start-symbolic
+    media-playback-pause-symbolic
+    media-playback-stop-symbolic
+    list-remove-symbolic
+    list-add-symbolic
+    edit-reset-symbolic
+    page-simple-symbolic
+    view-more-symbolic
+    view-zoom-fit-width-symbolic
+    zoom-in-symbolic
+    zoom-out-symbolic
+    help-about-symbolic
 )
 
 # find c++utilities
@@ -76,6 +95,12 @@ set(MUSESCORE_BIN_DIR "${CMAKE_CURRENT_BINARY_DIR}/../MuseScore")
 set(MUSESCORE_APP_CONFIG_DIR "${MUSESCORE_SRC_DIR}/src/app/configs")
 
 # MuseScore normally embeds these via its AppShell resources. Include them here so the theme palette and other configs are available.
+qt_add_resources(${META_TARGET_NAME} "pianobooster_resources"
+    PREFIX
+    "/pianobooster"
+    FILES
+    "resources/pianobooster.svg")
+
 qt_add_resources(${META_TARGET_NAME} "pianobooster_app_configs"
     PREFIX
     "/configs"

@@ -12,6 +12,7 @@
 #include <qtutilities/resources/resources.h>
 
 #include <QApplication>
+#include <QIcon>
 #include <QQuickWindow>
 
 #include <cstdlib>
@@ -48,6 +49,7 @@ CPP_UTILITIES_MAIN_EXPORT int main(int argc, char *argv[])
 
     SET_QT_APPLICATION_INFO;
     auto qapp = QApplication(argc, const_cast<char **>(argv));
+    qapp.setWindowIcon(QIcon(QStringLiteral(":/pianobooster/resources/pianobooster.svg")));
     QQuickWindow::setDefaultAlphaBuffer(true);
 
     auto cmdOptions = std::make_shared<muse::CmdOptions>();

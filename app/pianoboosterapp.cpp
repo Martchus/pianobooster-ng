@@ -1,4 +1,5 @@
 #include "pianoboosterapp.h"
+#include "appinfo.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -106,10 +107,12 @@ bool PianoBoosterApp::loadMainWindow(const muse::modularity::ContextPtr &ctxId)
 
     auto uiengine = muse::modularity::ioc(ctxId)->resolve<muse::ui::IUiEngine>("app");
     if (uiengine && uiengine->qmlAppEngine()) {
+        m_appInfo = std::make_unique<AppInfo>();
         auto *const rootCtx = uiengine->qmlAppEngine()->rootContext();
         rootCtx->setContextProperty(QStringLiteral("conductor"), m_conductor.get());
         rootCtx->setContextProperty(QStringLiteral("midiManager"), m_midiManager.get());
         rootCtx->setContextProperty(QStringLiteral("rating"), m_conductor->rating());
+        rootCtx->setContextProperty(QStringLiteral("appInfo"), m_appInfo.get());
     }
 
     return muse::ui::GuiApplication::loadMainWindow(ctxId);

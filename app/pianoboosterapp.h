@@ -13,6 +13,8 @@
 
 namespace PianoBooster {
 
+class AppInfo;
+
 /*!
  * \brief The PianoBoosterApp class initializes MuseScore subsystems and hosts the main application context.
  */
@@ -34,6 +36,7 @@ private:
 
     std::unique_ptr<Conductor> m_conductor;
     std::unique_ptr<MidiManager> m_midiManager;
+    std::unique_ptr<AppInfo> m_appInfo;
     QString m_initialFilePath;
 };
 

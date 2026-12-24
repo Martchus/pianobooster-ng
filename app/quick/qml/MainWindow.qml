@@ -10,9 +10,9 @@ ApplicationWindow {
     width: 1200
     height: 800
     property bool userScrolling: false
-    title: conductor && conductor.scoreTitle.length > 0
-           ? "PianoBooster NG - " + conductor.scoreTitle
-           : "PianoBooster NG"
+    title: conductor?.scoreTitle.length > 0
+           ? `${Qt.application.name} - ${conductor.scoreTitle}`
+           : Qt.application.name
 
     // The notation view relies on IMainWindow::screen() for its GUI scaling.
     // Without this bridge the main window is not associated with the QML window,
@@ -21,152 +21,314 @@ ApplicationWindow {
         window: window
     }
 
-    header: ToolBar {
-        RowLayout {
-            anchors.fill: parent
-            spacing: 8
-
-            ToolButton {
-                text: "Open File"
-                icon.name: "document-open"
-                onClicked: conductor.showOpenFileDialog()
+    menuBar: MenuBar {
+        Menu {
+            title: qsTr("&File")
+            Action {
+                text: qsTr("&Open...")
+                icon.name: "document-open-symbolic"
+                shortcut: StandardKey.Open
+                onTriggered: conductor.showOpenFileDialog()
             }
-
-            ToolSeparator {}
-
-            ToolButton {
-                text: conductor && conductor.isPlaying ? "Pause" : "Play"
-                enabled: conductor && conductor.hasScore
-                onClicked: conductor.togglePlayPause()
-            }
-
-            ToolButton {
-                text: "Stop"
-                enabled: conductor && conductor.hasScore
-                onClicked: conductor.stop()
-            }
-
-            ToolSeparator {}
-
-            Label {
-                text: "Mode:"
-            }
-
-            ComboBox {
-                id: modeCombo
-                model: ["Listen", "Play Along", "Follow You"]
-                currentIndex: conductor ? conductor.playMode : 2
-                onActivated: function(index) {
-                    if (conductor) conductor.playMode = index;
-                }
-            }
-
-            Label {
-                text: "Instrument:"
-                opacity: instrumentCombo.enabled ? 1.0 : 0.5
-            }
-
-            ComboBox {
-                id: instrumentCombo
-                model: conductor ? conductor.availableInstruments : []
-                currentIndex: conductor ? conductor.currentInstrumentIndex : 0
-                enabled: conductor && conductor.hasScore && conductor.availableInstruments.length > 1
-                onActivated: function(index) {
-                    if (conductor) conductor.currentInstrumentIndex = index;
-                }
-            }
-
-            Label {
-                text: "Hand:"
-                opacity: handCombo.enabled ? 1.0 : 0.5
-            }
-
-            ComboBox {
-                id: handCombo
-                model: ["Both Hands", "Right Hand", "Left Hand"]
-                currentIndex: conductor ? conductor.practiceHand : 0
-                enabled: conductor ? conductor.playMode !== 0 && conductor.selectedInstrumentStaffCount > 1 : true
-                onActivated: function(index) {
-                    if (conductor) conductor.practiceHand = index;
-                }
-            }
-
-            ToolSeparator {}
-
-            Label {
-                text: "Key: " + (conductor && conductor.transposeOffset >= 0 ? "+" : "") + (conductor ? conductor.transposeOffset : 0)
-            }
-
-            ToolButton {
-                text: "♭ (-)"
-                enabled: conductor && conductor.hasScore
-                onClicked: conductor.transposeDown()
-            }
-
-            ToolButton {
-                text: "♯ (+)"
-                enabled: conductor && conductor.hasScore
-                onClicked: conductor.transposeUp()
-            }
-
-            ToolButton {
-                text: "Reset"
-                enabled: conductor && conductor.hasScore && conductor.transposeOffset !== 0
-                onClicked: conductor.resetTranspose()
-            }
-
-            ToolSeparator {}
-
-            ToolButton {
-                text: conductor && conductor.viewMode === 1 ? "Page View" : "Single Line"
+        }
+        Menu {
+            title: qsTr("&View")
+            Action {
+                id: toggleKeyboardAction
+                text: qsTr("&Keyboard")
                 checkable: true
-                checked: conductor && conductor.viewMode === 1
-                onClicked: {
-                    if (conductor) {
-                        conductor.viewMode = checked ? 1 : 0;
+                checked: true
+            }
+            Action {
+                id: toggleMidiAction
+                text: qsTr("&MIDI")
+                checkable: true
+                checked: true
+            }
+        }
+        Menu {
+            title: qsTr("?")
+            Action {
+                text: qsTr("&About")
+                icon.name: "help-about-symbolic"
+                onTriggered: aboutDialog.open()
+            }
+        }
+    }
+
+    Dialog {
+        id: aboutDialog
+        title: qsTr("About %1").arg(Qt.application.name || appInfo.name)
+        anchors.centerIn: parent
+        modal: true
+        standardButtons: Dialog.Ok
+        width: Math.min(parent.width - 40, 420)
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 12
+
+            RowLayout {
+                spacing: 16
+                Layout.alignment: Qt.AlignHCenter
+
+                Image {
+                    source: "qrc:/pianobooster/resources/pianobooster.svg"
+                    sourceSize.width: 64
+                    sourceSize.height: 64
+                    Layout.preferredWidth: 64
+                    Layout.preferredHeight: 64
+                }
+
+                ColumnLayout {
+                    spacing: 4
+                    Label {
+                        text: Qt.application.name || appInfo.name
+                        font.bold: true
+                        font.pixelSize: 18
+                    }
+                    Label {
+                        text: qsTr("Version %1").arg(Qt.application.version || appInfo.version)
+                        color: "#888888"
+                        font.pixelSize: 12
                     }
                 }
             }
 
-            ToolSeparator {}
-
-            ToolButton {
-                text: "🔍−"
-                enabled: conductor && conductor.hasScore
-                onClicked: notationView.zoomOut()
+            Label {
+                text: appInfo.description
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
             }
-
-            ToolButton {
-                text: "🔍+"
-                enabled: conductor && conductor.hasScore
-                onClicked: notationView.zoomIn()
-            }
-
-            ToolButton {
-                text: "Fit Width"
-                enabled: conductor && conductor.hasScore
-                onClicked: notationView.zoomToPageWidth()
-            }
-
-            ToolSeparator {}
 
             Label {
-                text: "Tempo: " + Math.round((conductor ? conductor.tempoMultiplier : 1.0) * 100) + "%"
+                text: qsTr("Author: %1").arg(appInfo.author)
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                color: "#AAAAAA"
+                font.pixelSize: 12
             }
 
-            Slider {
-                id: tempoSlider
-                from: 0.2
-                to: 2.0
-                value: conductor ? conductor.tempoMultiplier : 1.0
-                stepSize: 0.05
-                onMoved: {
-                    if (conductor) conductor.tempoMultiplier = value;
+            Label {
+                text: `<a href=\"${appInfo.url}\">${appInfo.url}</a>`
+                onLinkActivated: function(link) { Qt.openUrlExternally(link) }
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: 12
+                textFormat: Text.StyledText
+            }
+        }
+    }
+
+    header: ToolBar {
+        contentItem: Flow {
+            spacing: 4
+
+            // Playback group
+            RowLayout {
+                spacing: 4
+
+                ToolButton {
+                    display: AbstractButton.IconOnly
+                    icon.name: "document-open-symbolic"
+                    text: qsTr("Open File")
+                    ToolTip.visible: hovered
+                    ToolTip.text: text
+                    onClicked: conductor.showOpenFileDialog()
+                }
+
+                ToolButton {
+                    display: AbstractButton.IconOnly
+                    icon.name: conductor && conductor.isPlaying ? "media-playback-pause-symbolic" : "media-playback-start-symbolic"
+                    text: conductor && conductor.isPlaying ? qsTr("Pause") : qsTr("Play")
+                    ToolTip.visible: hovered
+                    ToolTip.text: text
+                    enabled: conductor && conductor.hasScore
+                    onClicked: conductor.togglePlayPause()
+                }
+
+                ToolButton {
+                    display: AbstractButton.IconOnly
+                    icon.name: "media-playback-stop-symbolic"
+                    text: qsTr("Stop")
+                    ToolTip.visible: hovered
+                    ToolTip.text: text
+                    enabled: conductor && conductor.hasScore
+                    onClicked: conductor.stop()
+                }
+
+                ToolSeparator {}
+            }
+
+            // Practice settings group
+            GridLayout {
+                flow: GridLayout.TopToBottom
+                columnSpacing: 4
+                rowSpacing: 2
+                rows: 2
+
+                Label {
+                    text: qsTr("Mode:")
+                }
+                ComboBox {
+                    id: modeCombo
+                    model: ["Listen", "Play Along", "Follow You"]
+                    currentIndex: conductor ? conductor.playMode : 2
+                    onActivated: function(index) {
+                        if (conductor) conductor.playMode = index;
+                    }
+                }
+
+                Label {
+                    text: qsTr("Instrument:")
+                    opacity: instrumentCombo.enabled ? 1.0 : 0.5
+                }
+                ComboBox {
+                    id: instrumentCombo
+                    model: conductor ? conductor.availableInstruments : []
+                    currentIndex: conductor ? conductor.currentInstrumentIndex : 0
+                    enabled: conductor && conductor.hasScore && conductor.availableInstruments.length > 1
+                    onActivated: function(index) {
+                        if (conductor) conductor.currentInstrumentIndex = index;
+                    }
+                }
+
+                Label {
+                    text: qsTr("Hand:")
+                    opacity: handCombo.enabled ? 1.0 : 0.5
+                }
+                ComboBox {
+                    id: handCombo
+                    model: ["Both", "Right", "Left"]
+                    currentIndex: conductor ? conductor.practiceHand : 0
+                    enabled: conductor ? conductor.playMode !== 0 && conductor.selectedInstrumentStaffCount > 1 : true
+                    onActivated: function(index) {
+                        if (conductor) conductor.practiceHand = index;
+                    }
+                }
+
+                ToolSeparator {
+                    Layout.rowSpan: 2
                 }
             }
 
-            Item {
-                Layout.fillWidth: true
+            // Transpose group
+            GridLayout {
+                flow: GridLayout.TopToBottom
+                columnSpacing: 4
+                rowSpacing: 2
+                rows: 2
+
+                Label {
+                    text: qsTr("Key: %1%2").arg(conductor && conductor.transposeOffset > 0 ? "+" : "").arg(conductor ? conductor.transposeOffset : 0)
+                }
+
+                RowLayout {
+                    ToolButton {
+                        display: AbstractButton.IconOnly
+                        icon.name: "list-remove-symbolic"
+                        text: qsTr("Transpose Down (♭)")
+                        ToolTip.visible: hovered
+                        ToolTip.text: text
+                        enabled: conductor && conductor.hasScore
+                        onClicked: conductor.transposeDown()
+                    }
+                    ToolButton {
+                        display: AbstractButton.IconOnly
+                        icon.name: "list-add-symbolic"
+                        text: qsTr("Transpose Up (♯)")
+                        ToolTip.visible: hovered
+                        ToolTip.text: text
+                        enabled: conductor && conductor.hasScore
+                        onClicked: conductor.transposeUp()
+                    }
+                    ToolButton {
+                        display: AbstractButton.IconOnly
+                        icon.name: "edit-reset-symbolic"
+                        text: qsTr("Reset Transpose")
+                        ToolTip.visible: hovered
+                        ToolTip.text: text
+                        enabled: conductor && conductor.hasScore && conductor.transposeOffset !== 0
+                        onClicked: conductor.resetTranspose()
+                    }
+                }
+
+                ToolSeparator {
+                    Layout.rowSpan: 2
+                }
+            }
+
+            // View and zoom group
+            RowLayout {
+                spacing: 4
+
+                ToolButton {
+                    display: AbstractButton.IconOnly
+                    icon.name: conductor && conductor.viewMode === 1 ? "page-simple-symbolic" : "view-more-symbolic"
+                    text: conductor && conductor.viewMode === 1 ? qsTr("Page View") : qsTr("Single Line")
+                    ToolTip.visible: hovered
+                    ToolTip.text: conductor && conductor.viewMode === 1 ? qsTr("Switch to Page View") : qsTr("Switch to Single Line View")
+                    onClicked: {
+                        if (conductor) {
+                            conductor.viewMode = conductor.viewMode === 1 ? 0 : 1;
+                        }
+                    }
+                }
+
+                ToolButton {
+                    display: AbstractButton.IconOnly
+                    icon.name: "zoom-out-symbolic"
+                    text: qsTr("Zoom Out")
+                    ToolTip.visible: hovered
+                    ToolTip.text: text
+                    enabled: conductor && conductor.hasScore
+                    onClicked: notationView.zoomOut()
+                }
+
+                ToolButton {
+                    display: AbstractButton.IconOnly
+                    icon.name: "zoom-in-symbolic"
+                    text: qsTr("Zoom In")
+                    ToolTip.visible: hovered
+                    ToolTip.text: text
+                    enabled: conductor && conductor.hasScore
+                    onClicked: notationView.zoomIn()
+                }
+
+                ToolButton {
+                    display: AbstractButton.IconOnly
+                    icon.name: "view-zoom-fit-width-symbolic"
+                    text: qsTr("Fit Width")
+                    ToolTip.visible: hovered
+                    ToolTip.text: text
+                    enabled: conductor && conductor.hasScore
+                    onClicked: notationView.zoomToPageWidth()
+                }
+
+                ToolSeparator {}
+            }
+
+            // Tempo group
+            GridLayout {
+                flow: GridLayout.TopToBottom
+                columnSpacing: 4
+                rowSpacing: 2
+                rows: 2
+
+                Label {
+                    text: qsTr("Tempo: %1%").arg(Math.round((conductor ? conductor.tempoMultiplier : 1.0) * 100))
+                }
+                Slider {
+                    id: tempoSlider
+                    from: 0.2
+                    to: 2.0
+                    value: conductor ? conductor.tempoMultiplier : 1.0
+                    stepSize: 0.05
+                    onMoved: {
+                        if (conductor) conductor.tempoMultiplier = value;
+                    }
+                }
             }
         }
     }
@@ -177,63 +339,73 @@ ApplicationWindow {
 
         ToolBar {
             Layout.fillWidth: true
+            visible: toggleMidiAction.checked
 
-            RowLayout {
-                anchors.fill: parent
-                spacing: 8
+            contentItem: Flow {
+                spacing: 4
 
-                Label {
-                    text: "MIDI In:"
-                }
+                RowLayout {
+                    spacing: 4
 
-                ComboBox {
-                    id: midiCombo
-                    Layout.preferredWidth: 220
-                    model: midiManager ? midiManager.availableDevices : []
-                    currentIndex: midiManager && midiManager.currentDevice.length > 0
-                                  ? model.indexOf(midiManager.currentDevice)
-                                  : 0
-                    onActivated: function(index) {
-                        if (midiManager) midiManager.connectDeviceByIndex(index);
+                    Label {
+                        text: qsTr("MIDI In:")
                     }
-                }
 
-                Label {
-                    text: "MIDI Out:"
-                }
-
-                ComboBox {
-                    id: midiOutCombo
-                    Layout.preferredWidth: 220
-                    model: midiManager ? midiManager.availableOutputDevices : []
-                    currentIndex: midiManager && midiManager.currentOutputDevice.length > 0
-                                  ? model.indexOf(midiManager.currentOutputDevice)
-                                  : 0
-                    onActivated: function(index) {
-                        if (midiManager) midiManager.connectOutputDeviceByIndex(index);
+                    ComboBox {
+                        id: midiCombo
+                        Layout.preferredWidth: 220
+                        model: midiManager ? midiManager.availableDevices : []
+                        currentIndex: midiManager && midiManager.currentDevice.length > 0
+                                      ? model.indexOf(midiManager.currentDevice)
+                                      : 0
+                        onActivated: function(index) {
+                            if (midiManager) midiManager.connectDeviceByIndex(index);
+                        }
                     }
+
+                    ToolSeparator {}
                 }
 
-                ToolSeparator {}
+                RowLayout {
+                    spacing: 4
 
-                Label {
-                    text: "MIDI Gain: " + Math.round((midiManager ? midiManager.outputVelocityGain : 1.0) * 100) + "%"
-                }
-
-                Slider {
-                    id: midiGainSlider
-                    Layout.preferredWidth: 140
-                    from: 0.5
-                    to: 2.0
-                    stepSize: 0.05
-                    value: midiManager ? midiManager.outputVelocityGain : 1.0
-                    onMoved: {
-                        if (midiManager) midiManager.outputVelocityGain = value;
+                    Label {
+                        text: qsTr("MIDI Out:")
                     }
+
+                    ComboBox {
+                        id: midiOutCombo
+                        Layout.preferredWidth: 220
+                        model: midiManager ? midiManager.availableOutputDevices : []
+                        currentIndex: midiManager && midiManager.currentOutputDevice.length > 0
+                                      ? model.indexOf(midiManager.currentOutputDevice)
+                                      : 0
+                        onActivated: function(index) {
+                            if (midiManager) midiManager.connectOutputDeviceByIndex(index);
+                        }
+                    }
+
+                    ToolSeparator {}
                 }
 
-                Item {
-                    Layout.fillWidth: true
+                RowLayout {
+                    spacing: 4
+
+                    Label {
+                        text: qsTr("MIDI Gain: %1%").arg(Math.round((midiManager ? midiManager.outputVelocityGain : 1.0) * 100))
+                    }
+
+                    Slider {
+                        id: midiGainSlider
+                        Layout.preferredWidth: 140
+                        from: 0.5
+                        to: 2.0
+                        stepSize: 0.05
+                        value: midiManager ? midiManager.outputVelocityGain : 1.0
+                        onMoved: {
+                            if (midiManager) midiManager.outputVelocityGain = value;
+                        }
+                    }
                 }
             }
         }
@@ -546,6 +718,7 @@ ApplicationWindow {
             id: pianoKeyboard
             Layout.fillWidth: true
             height: 95
+            visible: toggleKeyboardAction.checked
             color: "#181818"
             border.color: "#2C2C2C"
             border.width: 1
