@@ -47,6 +47,20 @@ ApplicationWindow {
             }
         }
         Menu {
+            title: qsTr("&Options")
+            Action {
+                id: toggleHarpsichordAction
+                text: qsTr("&Harpsichord Feedback")
+                checkable: true
+                checked: midiManager ? midiManager.harpsichordFeedbackEnabled : true
+                onTriggered: {
+                    if (midiManager) {
+                        midiManager.harpsichordFeedbackEnabled = !midiManager.harpsichordFeedbackEnabled;
+                    }
+                }
+            }
+        }
+        Menu {
             title: qsTr("?")
             Action {
                 text: qsTr("&About")
@@ -404,6 +418,18 @@ ApplicationWindow {
                         value: midiManager ? midiManager.outputVelocityGain : 1.0
                         onMoved: {
                             if (midiManager) midiManager.outputVelocityGain = value;
+                        }
+                    }
+
+                    ToolSeparator {}
+
+                    CheckBox {
+                        text: qsTr("Harpsichord Feedback")
+                        checked: midiManager ? midiManager.harpsichordFeedbackEnabled : true
+                        onClicked: {
+                            if (midiManager) {
+                                midiManager.harpsichordFeedbackEnabled = checked;
+                            }
                         }
                     }
                 }

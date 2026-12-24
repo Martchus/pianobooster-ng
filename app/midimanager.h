@@ -24,6 +24,7 @@ class MidiManager : public QObject, public muse::async::Asyncable, public muse::
     Q_PROPERTY(QString currentOutputDevice READ currentOutputDevice WRITE setCurrentOutputDevice NOTIFY currentOutputDeviceChanged)
     Q_PROPERTY(bool isOutputConnected READ isOutputConnected NOTIFY outputConnectionChanged)
     Q_PROPERTY(qreal outputVelocityGain READ outputVelocityGain WRITE setOutputVelocityGain NOTIFY outputVelocityGainChanged)
+    Q_PROPERTY(bool harpsichordFeedbackEnabled READ isHarpsichordFeedbackEnabled WRITE setHarpsichordFeedbackEnabled NOTIFY harpsichordFeedbackEnabledChanged)
 
 public:
     explicit MidiManager(const muse::modularity::ContextPtr &iocCtx = nullptr, QObject *parent = nullptr);
@@ -41,6 +42,8 @@ public:
     bool isOutputConnected() const;
     qreal outputVelocityGain() const;
     void setOutputVelocityGain(qreal gain);
+    bool isHarpsichordFeedbackEnabled() const;
+    void setHarpsichordFeedbackEnabled(bool enabled);
 
 public Q_SLOTS:
     void refreshDevices();
@@ -62,6 +65,7 @@ Q_SIGNALS:
     void currentOutputDeviceChanged();
     void outputConnectionChanged();
     void outputVelocityGainChanged();
+    void harpsichordFeedbackEnabledChanged();
     void notePlayed(int pitch, int velocity);
     void noteReleased(int pitch);
 
@@ -83,6 +87,7 @@ private:
     muse::midi::MidiDeviceList m_outputDevices;
     QString m_currentDeviceName;
     QString m_currentOutputDeviceName;
+    bool m_harpsichordFeedbackEnabled = true;
 };
 
 } // namespace PianoBooster

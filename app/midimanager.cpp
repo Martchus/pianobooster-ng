@@ -196,6 +196,23 @@ void MidiManager::setOutputVelocityGain(qreal gain)
     }
 }
 
+bool MidiManager::isHarpsichordFeedbackEnabled() const
+{
+    return m_harpsichordFeedbackEnabled;
+}
+
+void MidiManager::setHarpsichordFeedbackEnabled(bool enabled)
+{
+    if (m_harpsichordFeedbackEnabled == enabled) {
+        return;
+    }
+    m_harpsichordFeedbackEnabled = enabled;
+    if (!m_harpsichordFeedbackEnabled) {
+        stopAllWrongNotes();
+    }
+    Q_EMIT harpsichordFeedbackEnabledChanged();
+}
+
 void MidiManager::refreshOutputDevices()
 {
     if (!m_midiOutPort) {
@@ -336,6 +353,10 @@ void MidiManager::playWrongNote(int pitch, int velocity, bool isPress)
         return;
     }
 
+    if (isPress && !m_harpsichordFeedbackEnabled) {
+        return;
+    }
+
     if (isPress && velocity > 0) {
         initWrongNoteChannel();
 
@@ -364,6 +385,9 @@ void MidiManager::playWrongNote(int pitch, int velocity, bool isPress)
  */
 void MidiManager::onWrongNotePlayed(int pitch, int velocity)
 {
+    if (!m_harpsichordFeedbackEnabled) {
+        return;
+    }
     playWrongNote(pitch, velocity, true);
 }
 

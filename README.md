@@ -37,4 +37,4 @@ The project uses CMake and Qt 6. See `CMakeLists.txt` and `CMakePresets.json` fo
 - **Follow You**: Playback mode that pauses when an expected practice note is missed and resumes when the player plays it.
 - **MIDI Gain**: Multiplier for note velocities sent to an external MIDI output; does not affect local synth playback.
 - **Wrong note indicator**: Visual horizontal line drawn on the score at the staff position of an incorrectly played note while its key is held down. It appears as a dotted red line if the played note is one semitone (half step) away from the target chord, or as a solid red line otherwise.
-- **Harpsichord feedback**: Audible feedback sent to connected MIDI output hardware on a dedicated channel using a General MIDI Harpsichord sound when an incorrect note is played.
+- **Harpsichord feedback**: Audible feedback sent to connected MIDI output hardware on a dedicated channel using a General MIDI Harpsichord sound when an incorrect note is played (can be toggled via the Options menu or the MIDI toolbar).
