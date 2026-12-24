@@ -13,6 +13,7 @@
 #include <QString>
 #include <QTimer>
 #include <QUrl>
+#include <chrono>
 #include <vector>
 
 #include "async/asyncable.h"
@@ -197,6 +198,8 @@ private:
     FollowYouTracker m_followYou;
     std::size_t m_currentChordIndex;
     std::vector<WrongNoteIndicator> m_wrongNoteIndicators;
+    std::vector<int> m_lastCompletedPlayAlongChordPitches;
+    std::chrono::steady_clock::time_point m_lastCompletedPlayAlongChordTime;
     QTimer m_tempoDebounceTimer;
     double m_pendingTempoMultiplier;
 };

@@ -683,6 +683,7 @@ void Conductor::stop()
             chord.completed = false;
         }
         m_followYou.reset();
+        m_lastCompletedPlayAlongChordPitches.clear();
         clearWrongNotes();
         highlightCurrentNotes(true);
         Q_EMIT playingChanged();
@@ -765,6 +766,21 @@ void Conductor::onNotePlayed(int pitch, int velocity)
         return;
     }
 
+    if (!m_lastCompletedPlayAlongChordPitches.empty()) {
+        const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - m_lastCompletedPlayAlongChordTime);
+        if (elapsed <= std::chrono::milliseconds(100)) {
+            auto it = std::find(m_lastCompletedPlayAlongChordPitches.begin(), m_lastCompletedPlayAlongChordPitches.end(), pitch);
+            if (it != m_lastCompletedPlayAlongChordPitches.end()) {
+                m_lastCompletedPlayAlongChordPitches.erase(it);
+                onNoteReleased(pitch);
+                return;
+            }
+        } else {
+            m_lastCompletedPlayAlongChordPitches.clear();
+        }
+    }
+
     auto activeIdx = m_currentChordIndex;
     while (activeIdx < m_practiceChords.size() && !hasRequiredNotes(m_practiceChords[activeIdx])) {
         ++activeIdx;
@@ -821,8 +837,33 @@ void Conductor::onNotePlayed(int pitch, int velocity)
         }
 
         currentChord.completed = allMatched;
+        if (currentChord.completed) {
+            m_lastCompletedPlayAlongChordPitches.clear();
+            for (auto i = std::size_t(0); i < currentChord.pitches.size(); ++i) {
+                if (isNoteRequired(i)) {
+                    m_lastCompletedPlayAlongChordPitches.push_back(currentChord.pitches[i]);
+                }
+            }
+            auto it = std::find(m_lastCompletedPlayAlongChordPitches.begin(), m_lastCompletedPlayAlongChordPitches.end(), pitch);
+            if (it != m_lastCompletedPlayAlongChordPitches.end()) {
+                m_lastCompletedPlayAlongChordPitches.erase(it);
+            }
+            m_lastCompletedPlayAlongChordTime = std::chrono::steady_clock::now();
+        }
         Q_EMIT expectedNoteChanged();
     } else {
+        auto alreadyMatched = bool(false);
+        for (auto i = std::size_t(0); i < currentChord.pitches.size(); ++i) {
+            if (isNoteRequired(i) && currentChord.pitches[i] == pitch && i < currentChord.matchedNotes.size() && currentChord.matchedNotes[i]) {
+                alreadyMatched = true;
+                break;
+            }
+        }
+        if (alreadyMatched) {
+            onNoteReleased(pitch);
+            return;
+        }
+
         m_rating.addWrongNotes(1);
         m_rating.calculateAccuracy(true);
         recordWrongNote(pitch, activeIdx);
@@ -838,6 +879,11 @@ void Conductor::handleFollowYouNotePlayed(int pitch, int velocity)
     currentPlaybackContext(tick, window);
 
     auto result = m_followYou.onNotePlayed(pitch, tick, window);
+    if (result.alreadyMatched) {
+        onNoteReleased(pitch);
+        return;
+    }
+
     if (!result.matched) {
         m_rating.addWrongNotes(1);
         m_rating.calculateAccuracy(false);
@@ -1071,6 +1117,7 @@ void Conductor::seekToLogicalX(qreal x)
         auto &chord = m_practiceChords[m_currentChordIndex];
         std::fill(chord.matchedNotes.begin(), chord.matchedNotes.end(), false);
         chord.completed = false;
+        m_lastCompletedPlayAlongChordPitches.clear();
         if (m_playMode == FollowYou) {
             m_followYou.seekToChord(targetIndex);
         }
@@ -1166,6 +1213,7 @@ void Conductor::parseScoreChords()
 {
     m_practiceChords.clear();
     m_currentChordIndex = 0;
+    m_lastCompletedPlayAlongChordPitches.clear();
 
     auto *score = currentScore();
     if (!score) {

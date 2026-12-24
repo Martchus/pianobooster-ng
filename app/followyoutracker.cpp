@@ -4,6 +4,10 @@
 
 namespace PianoBooster {
 
+namespace {
+constexpr auto defaultChordGracePeriod = std::chrono::milliseconds(100);
+}
+
 void FollowYouTracker::setChords(std::vector<Chord> chords)
 {
     m_chords = std::move(chords);
@@ -20,6 +24,7 @@ void FollowYouTracker::reset()
 {
     m_currentChordIndex = 0;
     m_waitingForPlayer = false;
+    m_lastCompletedChordPitches.clear();
     for (auto &chord : m_chords) {
         chord.matchedNotes.assign(chord.pitches.size(), false);
         chord.completed = false;
@@ -33,6 +38,7 @@ void FollowYouTracker::seekToChord(std::size_t chordIndex)
         return;
     }
     m_waitingForPlayer = false;
+    m_lastCompletedChordPitches.clear();
     m_currentChordIndex = chordIndex;
     auto &chord = m_chords[m_currentChordIndex];
     chord.matchedNotes.assign(chord.pitches.size(), false);
@@ -105,6 +111,10 @@ FollowYouTracker::PlaybackUpdate FollowYouTracker::updatePlaybackPosition(int ti
 FollowYouTracker::NoteResult FollowYouTracker::onNotePlayed(int pitch, int tick, const TimingWindow &window)
 {
     auto result = NoteResult();
+    if (tryMatchTrailingChordNote(pitch, result)) {
+        return result;
+    }
+
     const auto previousIndex = m_currentChordIndex;
     advancePastCompletedChords();
     result.currentChordChanged = previousIndex != m_currentChordIndex;
@@ -133,6 +143,14 @@ FollowYouTracker::NoteResult FollowYouTracker::onNotePlayed(int pitch, int tick,
         break;
     }
     if (!result.matched) {
+        for (auto i = std::size_t(0); i < chord.pitches.size(); ++i) {
+            if (isNoteRequired(chord, i) && chord.pitches[i] == pitch && i < chord.matchedNotes.size() && chord.matchedNotes[i]) {
+                result.alreadyMatched = true;
+                result.chordIndex = m_currentChordIndex;
+                result.noteIndex = i;
+                return result;
+            }
+        }
         return result;
     }
 
@@ -142,11 +160,46 @@ FollowYouTracker::NoteResult FollowYouTracker::onNotePlayed(int pitch, int tick,
         result.resumePlayback = m_waitingForPlayer;
         m_waitingForPlayer = false;
 
+        m_lastCompletedChordPitches.clear();
+        for (auto i = std::size_t(0); i < chord.pitches.size(); ++i) {
+            if (isNoteRequired(chord, i)) {
+                m_lastCompletedChordPitches.push_back(chord.pitches[i]);
+            }
+        }
+        auto it = std::find(m_lastCompletedChordPitches.begin(), m_lastCompletedChordPitches.end(), pitch);
+        if (it != m_lastCompletedChordPitches.end()) {
+            m_lastCompletedChordPitches.erase(it);
+        }
+        m_lastCompletedChordTime = std::chrono::steady_clock::now();
+
         const auto completedIndex = m_currentChordIndex;
         advancePastCompletedChords();
         result.currentChordChanged = result.currentChordChanged || completedIndex != m_currentChordIndex;
     }
     return result;
+}
+
+bool FollowYouTracker::tryMatchTrailingChordNote(int pitch, NoteResult &result)
+{
+    if (m_lastCompletedChordPitches.empty()) {
+        return false;
+    }
+
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - m_lastCompletedChordTime);
+    if (elapsed > defaultChordGracePeriod) {
+        m_lastCompletedChordPitches.clear();
+        return false;
+    }
+
+    auto it = std::find(m_lastCompletedChordPitches.begin(), m_lastCompletedChordPitches.end(), pitch);
+    if (it == m_lastCompletedChordPitches.end()) {
+        return false;
+    }
+
+    m_lastCompletedChordPitches.erase(it);
+    result.alreadyMatched = true;
+    return true;
 }
 
 bool FollowYouTracker::hasRequiredNotes(const Chord &chord) const

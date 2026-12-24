@@ -43,6 +43,9 @@ private Q_SLOTS:
     void testChordsWithoutRequiredNotesAreSkipped_data();
     void testChordsWithoutRequiredNotesAreSkipped();
     void testSeekResetsTargetChordProgress();
+    void testReplayAlreadyMatchedNoteInIncompleteChordIsNotRejected();
+    void testReplayChordAsAWholeWithMissingNoteArrivingFirst();
+    void testWrongNoteDuringChordRetryIsRejected();
 };
 
 void FollowYouTrackerTests::testWindowBoundaries_data()
@@ -275,6 +278,85 @@ void FollowYouTrackerTests::testSeekResetsTargetChordProgress()
     tracker.seekToChord(0);
     QCOMPARE(tracker.currentChordIndex(), std::size_t(0));
     QCOMPARE(tracker.expectedNotes(), std::vector<int>({ 60 }));
+}
+
+void FollowYouTrackerTests::testReplayAlreadyMatchedNoteInIncompleteChordIsNotRejected()
+{
+    auto tracker = FollowYouTracker();
+    tracker.setChords({ makeChord(1000, { 60, 64, 67 }, { 0, 0, 0 }), makeChord(2000, { 72 }, { 0 }) });
+    const auto window = makeWindow(100, 100);
+
+    const auto first = tracker.onNotePlayed(60, 1000, window);
+    QVERIFY(first.matched);
+    QVERIFY(!first.alreadyMatched);
+    QVERIFY(!first.chordCompleted);
+
+    const auto second = tracker.onNotePlayed(64, 1000, window);
+    QVERIFY(second.matched);
+    QVERIFY(!second.alreadyMatched);
+    QVERIFY(!second.chordCompleted);
+    QCOMPARE(tracker.expectedNotes(), std::vector<int>({ 67 }));
+
+    const auto replay60 = tracker.onNotePlayed(60, 1000, window);
+    QVERIFY(!replay60.matched);
+    QVERIFY(replay60.alreadyMatched);
+    QVERIFY(!replay60.chordCompleted);
+
+    const auto replay64 = tracker.onNotePlayed(64, 1000, window);
+    QVERIFY(!replay64.matched);
+    QVERIFY(replay64.alreadyMatched);
+    QVERIFY(!replay64.chordCompleted);
+
+    const auto third = tracker.onNotePlayed(67, 1000, window);
+    QVERIFY(third.matched);
+    QVERIFY(!third.alreadyMatched);
+    QVERIFY(third.chordCompleted);
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(1));
+}
+
+void FollowYouTrackerTests::testReplayChordAsAWholeWithMissingNoteArrivingFirst()
+{
+    auto tracker = FollowYouTracker();
+    tracker.setChords({ makeChord(1000, { 60, 64, 67 }, { 0, 0, 0 }), makeChord(2000, { 72 }, { 0 }) });
+    const auto window = makeWindow(100, 100);
+
+    tracker.onNotePlayed(60, 1000, window);
+    tracker.onNotePlayed(64, 1000, window);
+
+    tracker.updatePlaybackPosition(1101, window);
+    QVERIFY(tracker.isWaitingForPlayer());
+
+    const auto result67 = tracker.onNotePlayed(67, 1500, window);
+    QVERIFY(result67.matched);
+    QVERIFY(!result67.alreadyMatched);
+    QVERIFY(result67.chordCompleted);
+    QVERIFY(result67.resumePlayback);
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(1));
+
+    const auto result60 = tracker.onNotePlayed(60, 1500, window);
+    QVERIFY(!result60.matched);
+    QVERIFY(result60.alreadyMatched);
+
+    const auto result64 = tracker.onNotePlayed(64, 1500, window);
+    QVERIFY(!result64.matched);
+    QVERIFY(result64.alreadyMatched);
+
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(1));
+    QCOMPARE(tracker.expectedNotes(), std::vector<int>({ 72 }));
+}
+
+void FollowYouTrackerTests::testWrongNoteDuringChordRetryIsRejected()
+{
+    auto tracker = FollowYouTracker();
+    tracker.setChords({ makeChord(1000, { 60, 64, 67 }, { 0, 0, 0 }), makeChord(2000, { 72 }, { 0 }) });
+    const auto window = makeWindow(100, 100);
+
+    tracker.onNotePlayed(60, 1000, window);
+    tracker.onNotePlayed(64, 1000, window);
+
+    const auto wrong = tracker.onNotePlayed(62, 1000, window);
+    QVERIFY(!wrong.matched);
+    QVERIFY(!wrong.alreadyMatched);
 }
 
 QTEST_MAIN(FollowYouTrackerTests)

@@ -1,6 +1,7 @@
 #ifndef PIANOBOOSTER_FOLLOWYOUTRACKER_H
 #define PIANOBOOSTER_FOLLOWYOUTRACKER_H
 
+#include <chrono>
 #include <cstddef>
 #include <vector>
 
@@ -41,6 +42,7 @@ public:
 
     struct NoteResult {
         bool matched = false;
+        bool alreadyMatched = false;
         bool chordCompleted = false;
         bool resumePlayback = false;
         bool currentChordChanged = false;
@@ -107,11 +109,14 @@ private:
     bool isNoteRequired(const Chord &chord, std::size_t noteIndex) const;
     bool chordIsComplete(const Chord &chord) const;
     void advancePastCompletedChords();
+    bool tryMatchTrailingChordNote(int pitch, NoteResult &result);
 
     std::vector<Chord> m_chords;
     std::size_t m_currentChordIndex = 0;
     Hand m_hand = Hand::Both;
     bool m_waitingForPlayer = false;
+    std::vector<int> m_lastCompletedChordPitches;
+    std::chrono::steady_clock::time_point m_lastCompletedChordTime;
 };
 
 } // namespace PianoBooster
