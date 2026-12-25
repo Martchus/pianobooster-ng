@@ -330,7 +330,7 @@ ApplicationWindow {
                         text: qsTr("Transpose Down (♭)")
                         ToolTip.visible: hovered
                         ToolTip.text: text
-                        enabled: conductor && conductor.hasScore
+                        enabled: conductor && conductor.hasScore && conductor.transposeOffset > -12
                         onClicked: conductor.transposeDown()
                     }
                     ToolButton {
@@ -339,7 +339,7 @@ ApplicationWindow {
                         text: qsTr("Transpose Up (♯)")
                         ToolTip.visible: hovered
                         ToolTip.text: text
-                        enabled: conductor && conductor.hasScore
+                        enabled: conductor && conductor.hasScore && conductor.transposeOffset < 12
                         onClicked: conductor.transposeUp()
                     }
                     ToolButton {

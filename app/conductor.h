@@ -164,7 +164,8 @@ private:
         bool completed = false;
     };
 
-    void parseScoreChords();
+    bool applyTransposition(int semitoneSteps);
+    void parseScoreChords(bool resetRating = true);
     void applyPlaybackNoteFiltering();
     bool shouldPlayNoteOnStaff(int staffIndex) const;
     void updateStaffStyling();

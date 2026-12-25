@@ -706,38 +706,68 @@ void Conductor::togglePlayPause()
     }
 }
 
-void Conductor::transposeUp()
+/*!
+ * \brief Transposes the current score by the given number of semitones using MuseScore interaction.
+ */
+bool Conductor::applyTransposition(int semitoneSteps)
 {
+    if (semitoneSteps == 0) {
+        return true;
+    }
+
     auto session = ioc()->resolve<mu::project::IProjectSession>("project");
     if (!session || !session->currentNotation()) {
-        return;
+        return false;
     }
 
     auto notation = session->currentNotation();
-    if (notation->interaction()) {
-        notation->interaction()->transposeSemitone(1);
-        m_transposeOffset += 1;
-        parseScoreChords();
-        Q_EMIT transposeOffsetChanged();
-        Q_EMIT expectedNoteChanged();
+    auto interaction = notation->interaction();
+    if (!interaction) {
+        return false;
     }
+
+    clearWrongNotes();
+
+    interaction->select(mu::notation::SelectionTarget::All);
+    const auto dir = semitoneSteps > 0 ? 1 : -1;
+    const auto count = std::abs(semitoneSteps);
+    for (auto i = 0; i < count; ++i) {
+        interaction->transposeSemitone(dir);
+    }
+    interaction->clearSelection();
+
+    m_transposeOffset += semitoneSteps;
+
+    parseScoreChords(false);
+    applyPlaybackNoteFiltering();
+    updateStaffStyling();
+
+    if (notation->masterNotation()) {
+        auto playback = notation->masterNotation()->playback();
+        if (playback) {
+            playback->reload();
+        }
+    }
+
+    Q_EMIT transposeOffsetChanged();
+    Q_EMIT expectedNoteChanged();
+    return true;
+}
+
+void Conductor::transposeUp()
+{
+    if (m_transposeOffset >= 12) {
+        return;
+    }
+    applyTransposition(1);
 }
 
 void Conductor::transposeDown()
 {
-    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
-    if (!session || !session->currentNotation()) {
+    if (m_transposeOffset <= -12) {
         return;
     }
-
-    auto notation = session->currentNotation();
-    if (notation->interaction()) {
-        notation->interaction()->transposeSemitone(-1);
-        m_transposeOffset -= 1;
-        parseScoreChords();
-        Q_EMIT transposeOffsetChanged();
-        Q_EMIT expectedNoteChanged();
-    }
+    applyTransposition(-1);
 }
 
 void Conductor::resetTranspose()
@@ -745,20 +775,7 @@ void Conductor::resetTranspose()
     if (m_transposeOffset == 0) {
         return;
     }
-
-    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
-    if (!session || !session->currentNotation()) {
-        return;
-    }
-
-    auto notation = session->currentNotation();
-    if (notation->interaction()) {
-        notation->interaction()->transposeSemitone(-m_transposeOffset);
-        m_transposeOffset = 0;
-        parseScoreChords();
-        Q_EMIT transposeOffsetChanged();
-        Q_EMIT expectedNoteChanged();
-    }
+    applyTransposition(-m_transposeOffset);
 }
 
 void Conductor::onNotePlayed(int pitch, int velocity)
@@ -1215,20 +1232,21 @@ void Conductor::onPlaybackPositionChanged(muse::secs_t secs)
     }
 }
 
-void Conductor::parseScoreChords()
+void Conductor::parseScoreChords(bool resetRating)
 {
     m_practiceChords.clear();
-    m_currentChordIndex = 0;
     m_lastCompletedPlayAlongChordPitches.clear();
 
     auto *score = currentScore();
     if (!score) {
+        m_currentChordIndex = 0;
         Q_EMIT practiceRangeChanged();
         return;
     }
 
     auto *activePart = currentPart();
     if (!activePart) {
+        m_currentChordIndex = 0;
         Q_EMIT practiceRangeChanged();
         return;
     }
@@ -1286,12 +1304,29 @@ void Conductor::parseScoreChords()
     }
     m_followYou.setHand(followYouHand(m_practiceHand));
     m_followYou.setChords(std::move(followYouChords));
-    if (m_playMode == FollowYou && isPlaying()) {
-        syncFollowYouToPlayback();
+
+    auto tick = int(0);
+    auto window = FollowYouTracker::TimingWindow();
+    if (currentPlaybackContext(tick, window) && tick > 0 && !m_practiceChords.empty()) {
+        auto targetIndex = m_practiceChords.size() - 1;
+        for (auto i = m_practiceChords.size(); i > 0; --i) {
+            if (m_practiceChords[i - 1].tick + window.afterTicks < tick) {
+                break;
+            }
+            targetIndex = i - 1;
+        }
+        m_currentChordIndex = targetIndex;
+        if (m_playMode == FollowYou) {
+            m_followYou.seekToChord(targetIndex);
+        }
+    } else {
+        m_currentChordIndex = 0;
     }
 
-    m_rating.reset();
-    m_rating.addTotalNotes(countPracticeNotes());
+    if (resetRating) {
+        m_rating.reset();
+        m_rating.addTotalNotes(countPracticeNotes());
+    }
     highlightCurrentNotes(true);
     Q_EMIT practiceRangeChanged();
 }
