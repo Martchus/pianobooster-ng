@@ -30,6 +30,38 @@ ApplicationWindow {
                 shortcut: StandardKey.Open
                 onTriggered: conductor.showOpenFileDialog()
             }
+            Menu {
+                id: recentMenu
+                title: qsTr("&Recent")
+                icon.name: "document-open-recent-symbolic"
+                enabled: settings && settings.recentFiles.length > 0
+
+                Instantiator {
+                    model: settings ? settings.recentFiles : []
+                    delegate: Action {
+                        required property string modelData
+                        text: modelData.replace(/&/g, "&&")
+                        onTriggered: conductor.openFilePath(modelData)
+                    }
+                    onObjectAdded: function(index, object) {
+                        recentMenu.insertAction(index, object);
+                    }
+                    onObjectRemoved: function(index, object) {
+                        recentMenu.removeAction(object);
+                    }
+                }
+
+                MenuSeparator {
+                    visible: settings && settings.recentFiles.length > 0
+                }
+
+                Action {
+                    text: qsTr("&Clear")
+                    icon.name: "edit-clear-symbolic"
+                    enabled: settings && settings.recentFiles.length > 0
+                    onTriggered: settings.clearRecentFiles()
+                }
+            }
         }
         Menu {
             title: qsTr("&View")

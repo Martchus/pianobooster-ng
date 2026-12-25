@@ -637,6 +637,8 @@ bool Conductor::openFilePath(const QString &filePath)
     Q_EMIT scoreChanged();
     Q_EMIT expectedNoteChanged();
     Q_EMIT transposeOffsetChanged();
+    const auto canonicalPath = fileInfo.canonicalFilePath();
+    Q_EMIT fileOpened(canonicalPath.isEmpty() ? fileInfo.absoluteFilePath() : canonicalPath);
     return true;
 }
 

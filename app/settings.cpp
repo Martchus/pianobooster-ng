@@ -7,6 +7,8 @@
 #include <qtutilities/resources/resources.h>
 
 #include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QMessageBox>
 #include <QSettings>
@@ -34,6 +36,7 @@ Settings::Settings(Conductor *conductor, MidiManager *midiManager, QObject *pare
         connect(m_conductor, &Conductor::practiceHandChanged, this, &Settings::scheduleSave);
         connect(m_conductor, &Conductor::viewModeChanged, this, &Settings::scheduleSave);
         connect(m_conductor, &Conductor::tempoMultiplierChanged, this, &Settings::scheduleSave);
+        connect(m_conductor, &Conductor::fileOpened, this, &Settings::addRecentFile);
     }
 
     if (m_midiManager) {
@@ -113,6 +116,48 @@ bool Settings::hasError() const
 }
 
 /*!
+ * \brief Returns the list of up to 20 recently opened files.
+ */
+const QStringList &Settings::recentFiles() const
+{
+    return m_recentFiles;
+}
+
+/*!
+ * \brief Adds the given \a filePath to the recent files list and moves it to the front.
+ */
+void Settings::addRecentFile(const QString &filePath)
+{
+    if (filePath.isEmpty()) {
+        return;
+    }
+    const auto fileInfo = QFileInfo(filePath);
+    const auto canonicalPath = fileInfo.canonicalFilePath();
+    const auto normalizedPath = QDir::toNativeSeparators(canonicalPath.isEmpty() ? fileInfo.absoluteFilePath() : canonicalPath);
+
+    m_recentFiles.removeAll(normalizedPath);
+    m_recentFiles.prepend(normalizedPath);
+    while (m_recentFiles.size() > 20) {
+        m_recentFiles.removeLast();
+    }
+    Q_EMIT recentFilesChanged();
+    save();
+}
+
+/*!
+ * \brief Clears all entries from the recently opened files list.
+ */
+void Settings::clearRecentFiles()
+{
+    if (m_recentFiles.isEmpty()) {
+        return;
+    }
+    m_recentFiles.clear();
+    Q_EMIT recentFilesChanged();
+    save();
+}
+
+/*!
  * \brief Schedules a debounced save operation to avoid excessive disk writes.
  */
 void Settings::scheduleSave()
@@ -170,6 +215,15 @@ void Settings::restore()
         settings.endGroup();
     }
 
+    // Recent files
+    settings.beginGroup(QStringLiteral("files"));
+    m_recentFiles = settings.value(QStringLiteral("recentFiles")).toStringList();
+    while (m_recentFiles.size() > 20) {
+        m_recentFiles.removeLast();
+    }
+    settings.endGroup();
+    Q_EMIT recentFilesChanged();
+
     m_restoring = false;
     handleSettingsError(settings);
 }
@@ -215,6 +269,11 @@ void Settings::save()
         settings.setValue(QStringLiteral("harpsichordFeedback"), m_midiManager->isHarpsichordFeedbackEnabled());
         settings.endGroup();
     }
+
+    // Recent files
+    settings.beginGroup(QStringLiteral("files"));
+    settings.setValue(QStringLiteral("recentFiles"), m_recentFiles);
+    settings.endGroup();
 
     QtUtilities::saveSettingsWithLogging(settings);
     handleSettingsError(settings);

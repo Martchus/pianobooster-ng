@@ -42,6 +42,8 @@ set(QML_MAIN_SOURCE_FILES
 # declare required icons; used when bundling icon themes
 set(REQUIRED_ICONS
     document-open-symbolic
+    document-open-recent-symbolic
+    edit-clear-symbolic
     media-playback-start-symbolic
     media-playback-pause-symbolic
     media-playback-stop-symbolic

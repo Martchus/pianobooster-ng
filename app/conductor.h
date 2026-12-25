@@ -134,6 +134,7 @@ public Q_SLOTS:
     void clearWrongNotes();
 
 Q_SIGNALS:
+    void fileOpened(const QString &filePath);
     void scoreChanged();
     void playingChanged();
     void playModeChanged();
