@@ -184,39 +184,48 @@ ApplicationWindow {
             spacing: 4
 
             // Playback group
-            RowLayout {
-                spacing: 4
+            GridLayout {
+                flow: GridLayout.TopToBottom
+                columnSpacing: 4
+                rowSpacing: 2
+                rows: 2
 
-                ToolButton {
-                    display: AbstractButton.IconOnly
-                    icon.name: "document-open-symbolic"
-                    text: qsTr("Open File")
-                    ToolTip.visible: hovered
-                    ToolTip.text: text
-                    onClicked: conductor.showOpenFileDialog()
+                Label {
+                    text: qsTr("Playback:")
                 }
 
-                ToolButton {
-                    display: AbstractButton.IconOnly
-                    icon.name: conductor && conductor.isPlaying ? "media-playback-pause-symbolic" : "media-playback-start-symbolic"
-                    text: conductor && conductor.isPlaying ? qsTr("Pause") : qsTr("Play")
-                    ToolTip.visible: hovered
-                    ToolTip.text: text
-                    enabled: conductor && conductor.hasScore
-                    onClicked: conductor.togglePlayPause()
+                RowLayout {
+                    ToolButton {
+                        display: AbstractButton.IconOnly
+                        icon.name: "document-open-symbolic"
+                        text: qsTr("Open File")
+                        ToolTip.visible: hovered
+                        ToolTip.text: text
+                        onClicked: conductor.showOpenFileDialog()
+                    }
+                    ToolButton {
+                        display: AbstractButton.IconOnly
+                        icon.name: conductor && conductor.isPlaying ? "media-playback-pause-symbolic" : "media-playback-start-symbolic"
+                        text: conductor && conductor.isPlaying ? qsTr("Pause") : qsTr("Play")
+                        ToolTip.visible: hovered
+                        ToolTip.text: text
+                        enabled: conductor && conductor.hasScore
+                        onClicked: conductor.togglePlayPause()
+                    }
+                    ToolButton {
+                        display: AbstractButton.IconOnly
+                        icon.name: "media-playback-stop-symbolic"
+                        text: qsTr("Stop")
+                        ToolTip.visible: hovered
+                        ToolTip.text: text
+                        enabled: conductor && conductor.hasScore
+                        onClicked: conductor.stop()
+                    }
                 }
 
-                ToolButton {
-                    display: AbstractButton.IconOnly
-                    icon.name: "media-playback-stop-symbolic"
-                    text: qsTr("Stop")
-                    ToolTip.visible: hovered
-                    ToolTip.text: text
-                    enabled: conductor && conductor.hasScore
-                    onClicked: conductor.stop()
+                ToolSeparator {
+                    Layout.rowSpan: 2
                 }
-
-                ToolSeparator {}
             }
 
             // Practice settings group
@@ -318,53 +327,61 @@ ApplicationWindow {
             }
 
             // View and zoom group
-            RowLayout {
-                spacing: 4
+            GridLayout {
+                flow: GridLayout.TopToBottom
+                columnSpacing: 4
+                rowSpacing: 2
+                rows: 2
 
-                ToolButton {
-                    display: AbstractButton.IconOnly
-                    icon.name: conductor && conductor.viewMode === 1 ? "page-simple-symbolic" : "view-more-symbolic"
-                    text: conductor && conductor.viewMode === 1 ? qsTr("Page View") : qsTr("Single Line")
-                    ToolTip.visible: hovered
-                    ToolTip.text: conductor && conductor.viewMode === 1 ? qsTr("Switch to Page View") : qsTr("Switch to Single Line View")
-                    onClicked: {
-                        if (conductor) {
-                            conductor.viewMode = conductor.viewMode === 1 ? 0 : 1;
+                Label {
+                    text: qsTr("View:")
+                }
+
+                RowLayout {
+                    ToolButton {
+                        display: AbstractButton.IconOnly
+                        icon.name: conductor && conductor.viewMode === 1 ? "page-simple-symbolic" : "view-more-symbolic"
+                        text: conductor && conductor.viewMode === 1 ? qsTr("Page View") : qsTr("Single Line")
+                        ToolTip.visible: hovered
+                        ToolTip.text: conductor && conductor.viewMode === 1 ? qsTr("Switch to Page View") : qsTr("Switch to Single Line View")
+                        onClicked: {
+                            if (conductor) {
+                                conductor.viewMode = conductor.viewMode === 1 ? 0 : 1;
+                            }
                         }
+                    }
+                    ToolButton {
+                        display: AbstractButton.IconOnly
+                        icon.name: "zoom-out-symbolic"
+                        text: qsTr("Zoom Out")
+                        ToolTip.visible: hovered
+                        ToolTip.text: text
+                        enabled: conductor && conductor.hasScore
+                        onClicked: notationView.zoomOut()
+                    }
+                    ToolButton {
+                        display: AbstractButton.IconOnly
+                        icon.name: "zoom-in-symbolic"
+                        text: qsTr("Zoom In")
+                        ToolTip.visible: hovered
+                        ToolTip.text: text
+                        enabled: conductor && conductor.hasScore
+                        onClicked: notationView.zoomIn()
+                    }
+                    ToolButton {
+                        display: AbstractButton.IconOnly
+                        icon.name: "view-zoom-fit-width-symbolic"
+                        text: qsTr("Fit Width")
+                        ToolTip.visible: hovered
+                        ToolTip.text: text
+                        enabled: conductor && conductor.hasScore
+                        onClicked: notationView.zoomToPageWidth()
                     }
                 }
 
-                ToolButton {
-                    display: AbstractButton.IconOnly
-                    icon.name: "zoom-out-symbolic"
-                    text: qsTr("Zoom Out")
-                    ToolTip.visible: hovered
-                    ToolTip.text: text
-                    enabled: conductor && conductor.hasScore
-                    onClicked: notationView.zoomOut()
+                ToolSeparator {
+                    Layout.rowSpan: 2
                 }
-
-                ToolButton {
-                    display: AbstractButton.IconOnly
-                    icon.name: "zoom-in-symbolic"
-                    text: qsTr("Zoom In")
-                    ToolTip.visible: hovered
-                    ToolTip.text: text
-                    enabled: conductor && conductor.hasScore
-                    onClicked: notationView.zoomIn()
-                }
-
-                ToolButton {
-                    display: AbstractButton.IconOnly
-                    icon.name: "view-zoom-fit-width-symbolic"
-                    text: qsTr("Fit Width")
-                    ToolTip.visible: hovered
-                    ToolTip.text: text
-                    enabled: conductor && conductor.hasScore
-                    onClicked: notationView.zoomToPageWidth()
-                }
-
-                ToolSeparator {}
             }
 
             // Tempo group
@@ -462,18 +479,6 @@ ApplicationWindow {
                         value: midiManager ? midiManager.outputVelocityGain : 1.0
                         onMoved: {
                             if (midiManager) midiManager.outputVelocityGain = value;
-                        }
-                    }
-
-                    ToolSeparator {}
-
-                    CheckBox {
-                        text: qsTr("Harpsichord Feedback")
-                        checked: midiManager ? midiManager.harpsichordFeedbackEnabled : true
-                        onClicked: {
-                            if (midiManager) {
-                                midiManager.harpsichordFeedbackEnabled = checked;
-                            }
                         }
                     }
                 }
