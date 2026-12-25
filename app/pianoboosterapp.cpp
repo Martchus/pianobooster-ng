@@ -99,6 +99,7 @@ bool PianoBoosterApp::loadMainWindow(const muse::modularity::ContextPtr &ctxId)
 {
     m_conductor = std::make_unique<Conductor>(ctxId);
     m_midiManager = std::make_unique<MidiManager>(ctxId);
+    m_settings = std::make_unique<Settings>(m_conductor.get(), m_midiManager.get());
 
     auto uiConfig = muse::modularity::globalIoc()->resolve<muse::ui::IUiConfiguration>("ui");
     if (uiConfig) {
@@ -113,6 +114,7 @@ bool PianoBoosterApp::loadMainWindow(const muse::modularity::ContextPtr &ctxId)
         rootCtx->setContextProperty(QStringLiteral("midiManager"), m_midiManager.get());
         rootCtx->setContextProperty(QStringLiteral("rating"), m_conductor->rating());
         rootCtx->setContextProperty(QStringLiteral("appInfo"), m_appInfo.get());
+        rootCtx->setContextProperty(QStringLiteral("settings"), m_settings.get());
     }
 
     return muse::ui::GuiApplication::loadMainWindow(ctxId);
@@ -176,6 +178,11 @@ void PianoBoosterApp::doStartupScenario(const muse::modularity::ContextPtr &ctxI
         QObject::connect(m_conductor.get(), &Conductor::wrongNotePlayed, m_midiManager.get(), &MidiManager::onWrongNotePlayed);
         QObject::connect(m_conductor.get(), &Conductor::wrongNoteReleased, m_midiManager.get(), &MidiManager::onWrongNoteReleased);
         QObject::connect(m_conductor.get(), &Conductor::allWrongNotesStopped, m_midiManager.get(), &MidiManager::stopAllWrongNotes);
+    }
+
+    if (m_settings) {
+        m_settings->restore();
+        QObject::connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, m_settings.get(), &Settings::save);
     }
 
     if (!m_initialFilePath.isEmpty() && m_conductor) {

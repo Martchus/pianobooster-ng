@@ -164,7 +164,7 @@ int Conductor::practiceHand() const
 
 void Conductor::setPracticeHand(int hand)
 {
-    if (selectedInstrumentStaffCount() <= 1 && hand != BothHands) {
+    if (hasScore() && selectedInstrumentStaffCount() <= 1 && hand != BothHands) {
         return;
     }
     auto newHand = static_cast<PracticeHand>(hand);
@@ -362,11 +362,11 @@ void Conductor::setViewMode(int mode)
 
 qreal Conductor::tempoMultiplier() const
 {
-    if (m_tempoDebounceTimer.isActive()) {
+    if (!hasScore() || m_tempoDebounceTimer.isActive()) {
         return m_pendingTempoMultiplier;
     }
     auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
-    return playback ? playback->tempoMultiplier() : 1.0;
+    return playback ? playback->tempoMultiplier() : m_pendingTempoMultiplier;
 }
 
 void Conductor::setTempoMultiplier(qreal multiplier)
@@ -392,10 +392,10 @@ void Conductor::applyTempoMultiplier()
 {
     m_tempoDebounceTimer.stop();
     auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");
-    if (playback) {
+    if (playback && hasScore()) {
         playback->setTempoMultiplier(m_pendingTempoMultiplier);
-        Q_EMIT tempoMultiplierChanged();
     }
+    Q_EMIT tempoMultiplierChanged();
 }
 
 int Conductor::transposeOffset() const
@@ -627,6 +627,9 @@ bool Conductor::openFilePath(const QString &filePath)
         Q_EMIT practiceHandChanged();
     }
     setupPlaybackListeners();
+    if (std::abs(m_pendingTempoMultiplier - 1.0) >= 0.005) {
+        applyTempoMultiplier();
+    }
     parseScoreChords();
     applyPlaybackNoteFiltering();
     updateStaffStyling();

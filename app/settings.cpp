@@ -1,0 +1,242 @@
+#include "settings.h"
+#include "conductor.h"
+#include "midimanager.h"
+
+#include "resources/config.h"
+
+#include <qtutilities/resources/resources.h>
+
+#include <QCoreApplication>
+#include <QGuiApplication>
+#include <QMessageBox>
+#include <QSettings>
+
+namespace PianoBooster {
+
+/*!
+ * \class Settings
+ * \brief Coordinates loading, saving, and persistence of menu, toolbar, practice, and MIDI settings.
+ */
+
+/*!
+ * \brief Constructs a new Settings instance managing the provided \a conductor and \a midiManager.
+ */
+Settings::Settings(Conductor *conductor, MidiManager *midiManager, QObject *parent)
+    : QObject(parent)
+    , m_conductor(conductor)
+    , m_midiManager(midiManager)
+{
+    m_saveTimer.setSingleShot(true);
+    connect(&m_saveTimer, &QTimer::timeout, this, &Settings::save);
+
+    if (m_conductor) {
+        connect(m_conductor, &Conductor::playModeChanged, this, &Settings::scheduleSave);
+        connect(m_conductor, &Conductor::practiceHandChanged, this, &Settings::scheduleSave);
+        connect(m_conductor, &Conductor::viewModeChanged, this, &Settings::scheduleSave);
+        connect(m_conductor, &Conductor::tempoMultiplierChanged, this, &Settings::scheduleSave);
+    }
+
+    if (m_midiManager) {
+        connect(m_midiManager, &MidiManager::currentDeviceChanged, this, &Settings::scheduleSave);
+        connect(m_midiManager, &MidiManager::currentOutputDeviceChanged, this, &Settings::scheduleSave);
+        connect(m_midiManager, &MidiManager::outputVelocityGainChanged, this, &Settings::scheduleSave);
+        connect(m_midiManager, &MidiManager::harpsichordFeedbackEnabledChanged, this, &Settings::scheduleSave);
+    }
+}
+
+/*!
+ * \brief Destroys the Settings instance, ensuring any pending changes are saved.
+ */
+Settings::~Settings()
+{
+    if (m_saveTimer.isActive()) {
+        save();
+    }
+}
+
+/*!
+ * \brief Returns whether the on-screen piano keyboard is visible.
+ */
+bool Settings::isKeyboardVisible() const
+{
+    return m_keyboardVisible;
+}
+
+/*!
+ * \brief Sets whether the on-screen piano keyboard is visible.
+ */
+void Settings::setKeyboardVisible(bool visible)
+{
+    if (m_keyboardVisible == visible) {
+        return;
+    }
+    m_keyboardVisible = visible;
+    Q_EMIT keyboardVisibleChanged();
+    scheduleSave();
+}
+
+/*!
+ * \brief Returns whether the MIDI toolbar is visible.
+ */
+bool Settings::isMidiToolbarVisible() const
+{
+    return m_midiToolbarVisible;
+}
+
+/*!
+ * \brief Sets whether the MIDI toolbar is visible.
+ */
+void Settings::setMidiToolbarVisible(bool visible)
+{
+    if (m_midiToolbarVisible == visible) {
+        return;
+    }
+    m_midiToolbarVisible = visible;
+    Q_EMIT midiToolbarVisibleChanged();
+    scheduleSave();
+}
+
+/*!
+ * \brief Returns the last error message from loading or saving settings, if any.
+ */
+const QString &Settings::errorMessage() const
+{
+    return m_errorMessage;
+}
+
+/*!
+ * \brief Returns whether a settings error occurred.
+ */
+bool Settings::hasError() const
+{
+    return !m_errorMessage.isEmpty();
+}
+
+/*!
+ * \brief Schedules a debounced save operation to avoid excessive disk writes.
+ */
+void Settings::scheduleSave()
+{
+    if (m_restoring || !m_intermediateSaves) {
+        return;
+    }
+    m_saveTimer.start(5000);
+}
+
+/*!
+ * \brief Restores all settings from persistent storage and applies them to the application.
+ */
+void Settings::restore()
+{
+    const auto s = QtUtilities::getSettings(QStringLiteral(PROJECT_NAME));
+    if (!s) {
+        return;
+    }
+
+    auto &settings = *s;
+    m_restoring = true;
+
+    // View settings
+    settings.beginGroup(QStringLiteral("view"));
+    setKeyboardVisible(settings.value(QStringLiteral("keyboardVisible"), true).toBool());
+    setMidiToolbarVisible(settings.value(QStringLiteral("midiToolbarVisible"), true).toBool());
+    if (m_conductor && settings.contains(QStringLiteral("viewMode"))) {
+        m_conductor->setViewMode(settings.value(QStringLiteral("viewMode"), m_conductor->viewMode()).toInt());
+    }
+    settings.endGroup();
+
+    // Practice settings
+    if (m_conductor) {
+        settings.beginGroup(QStringLiteral("practice"));
+        m_conductor->setPlayMode(settings.value(QStringLiteral("playMode"), m_conductor->playMode()).toInt());
+        m_conductor->setPracticeHand(settings.value(QStringLiteral("practiceHand"), m_conductor->practiceHand()).toInt());
+        m_conductor->setTempoMultiplier(settings.value(QStringLiteral("tempoMultiplier"), m_conductor->tempoMultiplier()).toReal());
+        settings.endGroup();
+    }
+
+    // MIDI settings
+    if (m_midiManager) {
+        settings.beginGroup(QStringLiteral("midi"));
+        const auto inputDevice = settings.value(QStringLiteral("inputDevice")).toString();
+        const auto outputDevice = settings.value(QStringLiteral("outputDevice")).toString();
+        m_midiManager->restoreInputDevice(inputDevice);
+        m_midiManager->restoreOutputDevice(outputDevice);
+        if (settings.contains(QStringLiteral("outputVelocityGain"))) {
+            m_midiManager->setOutputVelocityGain(settings.value(QStringLiteral("outputVelocityGain"), m_midiManager->outputVelocityGain()).toReal());
+        }
+        if (settings.contains(QStringLiteral("harpsichordFeedback"))) {
+            m_midiManager->setHarpsichordFeedbackEnabled(settings.value(QStringLiteral("harpsichordFeedback"), m_midiManager->isHarpsichordFeedbackEnabled()).toBool());
+        }
+        settings.endGroup();
+    }
+
+    m_restoring = false;
+    handleSettingsError(settings);
+}
+
+/*!
+ * \brief Saves all current settings to persistent storage.
+ */
+void Settings::save()
+{
+    m_saveTimer.stop();
+
+    const auto s = QtUtilities::getSettings(QStringLiteral(PROJECT_NAME));
+    if (!s) {
+        return;
+    }
+
+    auto &settings = *s;
+
+    // View settings
+    settings.beginGroup(QStringLiteral("view"));
+    settings.setValue(QStringLiteral("keyboardVisible"), m_keyboardVisible);
+    settings.setValue(QStringLiteral("midiToolbarVisible"), m_midiToolbarVisible);
+    if (m_conductor) {
+        settings.setValue(QStringLiteral("viewMode"), m_conductor->viewMode());
+    }
+    settings.endGroup();
+
+    // Practice settings
+    if (m_conductor) {
+        settings.beginGroup(QStringLiteral("practice"));
+        settings.setValue(QStringLiteral("playMode"), m_conductor->playMode());
+        settings.setValue(QStringLiteral("practiceHand"), m_conductor->practiceHand());
+        settings.setValue(QStringLiteral("tempoMultiplier"), m_conductor->tempoMultiplier());
+        settings.endGroup();
+    }
+
+    // MIDI settings
+    if (m_midiManager) {
+        settings.beginGroup(QStringLiteral("midi"));
+        settings.setValue(QStringLiteral("inputDevice"), m_midiManager->currentDevice());
+        settings.setValue(QStringLiteral("outputDevice"), m_midiManager->currentOutputDevice());
+        settings.setValue(QStringLiteral("outputVelocityGain"), m_midiManager->outputVelocityGain());
+        settings.setValue(QStringLiteral("harpsichordFeedback"), m_midiManager->isHarpsichordFeedbackEnabled());
+        settings.endGroup();
+    }
+
+    QtUtilities::saveSettingsWithLogging(settings);
+    handleSettingsError(settings);
+}
+
+/*!
+ * \brief Checks the given \a settings for errors and notifies the user interface.
+ */
+void Settings::handleSettingsError(const QSettings &settings)
+{
+    const auto error = QtUtilities::errorMessageForSettings(settings);
+    if (error == m_errorMessage) {
+        return;
+    }
+    m_errorMessage = error;
+    Q_EMIT errorMessageChanged();
+    if (!m_errorMessage.isEmpty()) {
+        Q_EMIT settingsError(m_errorMessage);
+        if (QGuiApplication::allWindows().isEmpty() || QCoreApplication::closingDown()) {
+            QMessageBox::critical(nullptr, QCoreApplication::applicationName(), m_errorMessage);
+        }
+    }
+}
+
+} // namespace PianoBooster

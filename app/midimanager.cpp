@@ -119,6 +119,27 @@ void MidiManager::refreshDevices()
 
     m_devices = m_midiInPort->availableDevices();
     Q_EMIT devicesChanged();
+
+    auto currentAvailable = false;
+    for (const auto &dev : m_devices) {
+        if (QString::fromStdString(dev.name) == m_currentDeviceName && dev.id != muse::midi::NONE_DEVICE_ID) {
+            currentAvailable = true;
+            break;
+        }
+    }
+
+    const auto noneName = outputDeviceName(muse::midi::NONE_DEVICE_ID);
+    const auto isNoDevice = m_currentDeviceName.isEmpty() || m_currentDeviceName == noneName;
+    if (!m_currentDeviceName.isEmpty() && !currentAvailable && !isNoDevice) {
+        connectNoDevice();
+    } else if (isNoDevice && !m_preferredDeviceName.isEmpty() && m_preferredDeviceName != noneName) {
+        for (auto i = std::size_t(0); i < m_devices.size(); ++i) {
+            if (QString::fromStdString(m_devices[i].name) == m_preferredDeviceName && m_devices[i].id != muse::midi::NONE_DEVICE_ID) {
+                connectDeviceByIndex(static_cast<int>(i));
+                break;
+            }
+        }
+    }
 }
 
 void MidiManager::connectDeviceByIndex(int index)
@@ -136,11 +157,37 @@ void MidiManager::connectDeviceByIndex(int index)
     auto ret = m_midiInPort->connect(dev.id);
     if (ret) {
         m_currentDeviceName = QString::fromStdString(dev.name);
+        m_preferredDeviceName = m_currentDeviceName;
         Q_EMIT currentDeviceChanged();
         Q_EMIT connectionChanged();
     } else {
         qWarning() << "Failed to connect to MIDI device:" << QString::fromStdString(dev.name);
     }
+}
+
+void MidiManager::connectNoDevice()
+{
+    for (auto i = std::size_t(0); i < m_devices.size(); ++i) {
+        if (m_devices[i].id == muse::midi::NONE_DEVICE_ID) {
+            connectDeviceByIndex(static_cast<int>(i));
+            return;
+        }
+    }
+    disconnectDevice();
+}
+
+void MidiManager::restoreInputDevice(const QString &deviceName)
+{
+    m_preferredDeviceName = deviceName;
+    if (!deviceName.isEmpty()) {
+        for (auto i = std::size_t(0); i < m_devices.size(); ++i) {
+            if (QString::fromStdString(m_devices[i].name) == deviceName && m_devices[i].id != muse::midi::NONE_DEVICE_ID) {
+                connectDeviceByIndex(static_cast<int>(i));
+                return;
+            }
+        }
+    }
+    connectNoDevice();
 }
 
 void MidiManager::disconnectDevice()
@@ -222,6 +269,27 @@ void MidiManager::refreshOutputDevices()
     m_outputDevices = m_midiOutPort->availableDevices();
     updateCurrentOutputDevice();
     Q_EMIT outputDevicesChanged();
+
+    auto currentAvailable = false;
+    for (const auto &dev : m_outputDevices) {
+        if (QString::fromStdString(dev.name) == m_currentOutputDeviceName && dev.id != muse::midi::NONE_DEVICE_ID) {
+            currentAvailable = true;
+            break;
+        }
+    }
+
+    const auto noneName = outputDeviceName(muse::midi::NONE_DEVICE_ID);
+    const auto isNoDevice = m_currentOutputDeviceName.isEmpty() || m_currentOutputDeviceName == noneName;
+    if (!m_currentOutputDeviceName.isEmpty() && !currentAvailable && !isNoDevice) {
+        connectNoOutputDevice();
+    } else if (isNoDevice && !m_preferredOutputDeviceName.isEmpty() && m_preferredOutputDeviceName != noneName) {
+        for (auto i = std::size_t(0); i < m_outputDevices.size(); ++i) {
+            if (QString::fromStdString(m_outputDevices[i].name) == m_preferredOutputDeviceName && m_outputDevices[i].id != muse::midi::NONE_DEVICE_ID) {
+                connectOutputDeviceByIndex(static_cast<int>(i));
+                break;
+            }
+        }
+    }
 }
 
 void MidiManager::connectOutputDeviceByIndex(int index)
@@ -236,6 +304,7 @@ void MidiManager::connectOutputDeviceByIndex(int index)
     }
 
     const auto &dev = m_outputDevices[idx];
+    m_preferredOutputDeviceName = QString::fromStdString(dev.name);
     m_midiConfiguration->setMidiOutputDeviceId(dev.id);
     if (dev.id == muse::midi::NONE_DEVICE_ID) {
         m_midiOutPort->disconnect();
@@ -252,6 +321,30 @@ void MidiManager::connectOutputDeviceByIndex(int index)
     } else {
         initWrongNoteChannel();
     }
+}
+
+void MidiManager::connectNoOutputDevice()
+{
+    for (auto i = std::size_t(0); i < m_outputDevices.size(); ++i) {
+        if (m_outputDevices[i].id == muse::midi::NONE_DEVICE_ID) {
+            connectOutputDeviceByIndex(static_cast<int>(i));
+            return;
+        }
+    }
+}
+
+void MidiManager::restoreOutputDevice(const QString &deviceName)
+{
+    m_preferredOutputDeviceName = deviceName;
+    if (!deviceName.isEmpty()) {
+        for (auto i = std::size_t(0); i < m_outputDevices.size(); ++i) {
+            if (QString::fromStdString(m_outputDevices[i].name) == deviceName && m_outputDevices[i].id != muse::midi::NONE_DEVICE_ID) {
+                connectOutputDeviceByIndex(static_cast<int>(i));
+                return;
+            }
+        }
+    }
+    connectNoOutputDevice();
 }
 
 void MidiManager::updateCurrentOutputDevice()

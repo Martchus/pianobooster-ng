@@ -17,6 +17,7 @@ set(HEADER_FILES
     rating.h
     alsaworkaround.h
     pianoboosterpaintview.h
+    settings.h
 )
 set(SRC_FILES
     main.cpp
@@ -28,6 +29,7 @@ set(SRC_FILES
     rating.cpp
     alsaworkaround.cpp
     pianoboosterpaintview.cpp
+    settings.cpp
 )
 
 set(QML_MAIN_FILES quick/qml/MainWindow.qml)

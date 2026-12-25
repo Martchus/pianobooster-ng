@@ -45,12 +45,17 @@ public:
     bool isHarpsichordFeedbackEnabled() const;
     void setHarpsichordFeedbackEnabled(bool enabled);
 
+    void restoreInputDevice(const QString &deviceName);
+    void restoreOutputDevice(const QString &deviceName);
+
 public Q_SLOTS:
     void refreshDevices();
     void connectDeviceByIndex(int index);
+    void connectNoDevice();
     void disconnectDevice();
     void refreshOutputDevices();
     void connectOutputDeviceByIndex(int index);
+    void connectNoOutputDevice();
     void playKeyboardNote(int pitch, int velocity, bool isPress);
     void playWrongNote(int pitch, int velocity, bool isPress);
     void onWrongNotePlayed(int pitch, int velocity);
@@ -87,6 +92,8 @@ private:
     muse::midi::MidiDeviceList m_outputDevices;
     QString m_currentDeviceName;
     QString m_currentOutputDeviceName;
+    QString m_preferredDeviceName;
+    QString m_preferredOutputDeviceName;
     bool m_harpsichordFeedbackEnabled = true;
 };
 

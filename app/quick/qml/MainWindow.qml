@@ -37,13 +37,23 @@ ApplicationWindow {
                 id: toggleKeyboardAction
                 text: qsTr("&Keyboard")
                 checkable: true
-                checked: true
+                checked: settings ? settings.keyboardVisible : true
+                onToggled: {
+                    if (settings) {
+                        settings.keyboardVisible = checked;
+                    }
+                }
             }
             Action {
                 id: toggleMidiAction
                 text: qsTr("&MIDI")
                 checkable: true
-                checked: true
+                checked: settings ? settings.midiToolbarVisible : true
+                onToggled: {
+                    if (settings) {
+                        settings.midiToolbarVisible = checked;
+                    }
+                }
             }
         }
         Menu {
@@ -132,6 +142,40 @@ ApplicationWindow {
                 font.pixelSize: 12
                 textFormat: Text.StyledText
             }
+        }
+    }
+
+    Dialog {
+        id: settingsErrorDialog
+        title: qsTr("Settings Error")
+        anchors.centerIn: parent
+        modal: true
+        standardButtons: Dialog.Ok
+        width: Math.min(parent.width - 40, 480)
+
+        Label {
+            id: settingsErrorLabel
+            anchors.fill: parent
+            text: settings ? settings.errorMessage : ""
+            wrapMode: Text.WordWrap
+        }
+
+        function show(msg) {
+            settingsErrorLabel.text = msg;
+            open();
+        }
+    }
+
+    Connections {
+        target: settings
+        function onSettingsError(errorMessage) {
+            settingsErrorDialog.show(errorMessage);
+        }
+    }
+
+    Component.onCompleted: {
+        if (settings && settings.hasError) {
+            settingsErrorDialog.show(settings.errorMessage);
         }
     }
 
@@ -466,6 +510,7 @@ ApplicationWindow {
                 Connections {
                     target: conductor
                     function onScoreChanged() {
+                        if (!conductor || !conductor.hasScore) return;
                         if (conductor.viewMode === 0) {
                             notationView.zoomToPageWidth();
                         } else {
@@ -473,6 +518,7 @@ ApplicationWindow {
                         }
                     }
                     function onViewModeChanged() {
+                        if (!conductor || !conductor.hasScore) return;
                         if (conductor.viewMode === 0) {
                             notationView.zoomToPageWidth();
                         } else {
