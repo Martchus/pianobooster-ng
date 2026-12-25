@@ -688,6 +688,7 @@ void Conductor::stop()
         highlightCurrentNotes(true);
         Q_EMIT playingChanged();
         Q_EMIT expectedNoteChanged();
+        Q_EMIT stopped();
     }
 }
 

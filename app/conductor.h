@@ -146,6 +146,7 @@ Q_SIGNALS:
     void expectedNoteChanged();
     void practiceRangeChanged();
     void noteMatched(int pitch, bool correct);
+    void stopped();
     void wrongNotesChanged();
     void wrongNotePlayed(int pitch, int velocity);
     void wrongNoteReleased(int pitch);

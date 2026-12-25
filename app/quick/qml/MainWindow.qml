@@ -479,10 +479,15 @@ ApplicationWindow {
                             notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
                         }
                     }
+                    function onStopped() {
+                        if (conductor.viewMode === 1) {
+                            notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
+                        }
+                    }
                     function onExpectedNoteChanged() {
                         if (conductor && conductor.hasScore) {
                             if (conductor.viewMode === 1) {
-                                if (!conductor.isPlaying && !window.userScrolling) {
+                                if (conductor.playMode === 1 && !conductor.isPlaying && !window.userScrolling) {
                                     notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
                                 }
                             } else {
