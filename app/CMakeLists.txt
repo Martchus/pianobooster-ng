@@ -50,8 +50,8 @@ set(REQUIRED_ICONS
     list-remove-symbolic
     list-add-symbolic
     edit-reset-symbolic
-    page-simple-symbolic
-    view-more-symbolic
+    view-media-playlist-symbolic
+    view-continuous-symbolic
     view-zoom-fit-width-symbolic
     zoom-in-symbolic
     zoom-out-symbolic

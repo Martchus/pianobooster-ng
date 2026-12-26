@@ -364,15 +364,13 @@ ApplicationWindow {
                 columnSpacing: 4
                 rowSpacing: 2
                 rows: 2
-
                 Label {
                     text: qsTr("View:")
                 }
-
                 RowLayout {
                     ToolButton {
                         display: AbstractButton.IconOnly
-                        icon.name: conductor && conductor.viewMode === 1 ? "page-simple-symbolic" : "view-more-symbolic"
+                        icon.name: conductor && conductor.viewMode === 1 ? "view-media-playlist-symbolic" : "view-continuous-symbolic"
                         text: conductor && conductor.viewMode === 1 ? qsTr("Page View") : qsTr("Single Line")
                         ToolTip.visible: hovered
                         ToolTip.text: conductor && conductor.viewMode === 1 ? qsTr("Switch to Page View") : qsTr("Switch to Single Line View")
@@ -410,7 +408,6 @@ ApplicationWindow {
                         onClicked: notationView.zoomToPageWidth()
                     }
                 }
-
                 ToolSeparator {
                     Layout.rowSpan: 2
                 }
@@ -422,7 +419,6 @@ ApplicationWindow {
                 columnSpacing: 4
                 rowSpacing: 2
                 rows: 2
-
                 Label {
                     text: qsTr("Tempo: %1%").arg(Math.round((conductor ? conductor.tempoMultiplier : 1.0) * 100))
                 }
@@ -450,14 +446,11 @@ ApplicationWindow {
 
             contentItem: Flow {
                 spacing: 4
-
                 RowLayout {
                     spacing: 4
-
                     Label {
                         text: qsTr("MIDI In:")
                     }
-
                     ComboBox {
                         id: midiCombo
                         Layout.preferredWidth: 220
@@ -469,17 +462,13 @@ ApplicationWindow {
                             if (midiManager) midiManager.connectDeviceByIndex(index);
                         }
                     }
-
                     ToolSeparator {}
                 }
-
                 RowLayout {
                     spacing: 4
-
                     Label {
                         text: qsTr("MIDI Out:")
                     }
-
                     ComboBox {
                         id: midiOutCombo
                         Layout.preferredWidth: 220
@@ -491,17 +480,13 @@ ApplicationWindow {
                             if (midiManager) midiManager.connectOutputDeviceByIndex(index);
                         }
                     }
-
                     ToolSeparator {}
                 }
-
-                RowLayout {
-                    spacing: 4
-
+                ColumnLayout {
+                    spacing: 2
                     Label {
                         text: qsTr("MIDI Gain: %1%").arg(Math.round((midiManager ? midiManager.outputVelocityGain : 1.0) * 100))
                     }
-
                     Slider {
                         id: midiGainSlider
                         Layout.preferredWidth: 140
