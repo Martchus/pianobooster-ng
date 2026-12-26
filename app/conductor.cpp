@@ -1,4 +1,5 @@
 #include "conductor.h"
+#include "helpers.h"
 
 #include <algorithm>
 #include <cmath>
@@ -87,6 +88,7 @@ QString pitchToName(int pitch)
 Conductor::Conductor(const muse::modularity::ContextPtr &iocCtx, QObject *parent)
     : QObject(parent)
     , muse::Contextable(iocCtx)
+    , m_rating(this)
     , m_playMode(FollowYou)
     , m_practiceHand(BothHands)
     , m_currentInstrumentIndex(0)
@@ -104,6 +106,14 @@ Conductor::Conductor(const muse::modularity::ContextPtr &iocCtx, QObject *parent
 
 Conductor::~Conductor()
 {
+}
+
+/*!
+ * \brief Returns the singleton instance for QML.
+ */
+Conductor *Conductor::create(QQmlEngine *qmlEngine, QJSEngine *engine)
+{
+    return dataObjectFromProperty<Conductor>(qmlEngine, engine);
 }
 
 Rating *Conductor::rating()

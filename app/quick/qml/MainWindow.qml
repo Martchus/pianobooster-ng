@@ -1,24 +1,26 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Muse.Ui
 import MuseScore.NotationScene 1.0
+import PianoBooster
 
 ApplicationWindow {
-    id: window
+    id: mainWindow
     visible: true
     width: 1200
     height: 800
     property bool userScrolling: false
-    title: conductor?.scoreTitle.length > 0
-           ? `${Qt.application.name} - ${conductor.scoreTitle}`
+    title: Conductor.scoreTitle.length > 0
+           ? `${Qt.application.name} - ${Conductor.scoreTitle}`
            : Qt.application.name
 
     // The notation view relies on IMainWindow::screen() for its GUI scaling.
     // Without this bridge the main window is not associated with the QML window,
     // so guiScaling() falls back to 1 and the score is painted at the wrong scale.
     MainWindowBridge {
-        window: window
+        window: mainWindow
     }
 
     menuBar: MenuBar {
@@ -28,20 +30,20 @@ ApplicationWindow {
                 text: qsTr("&Open...")
                 icon.name: "document-open-symbolic"
                 shortcut: StandardKey.Open
-                onTriggered: conductor.showOpenFileDialog()
+                onTriggered: Conductor.showOpenFileDialog()
             }
             Menu {
                 id: recentMenu
                 title: qsTr("&Recent")
                 icon.name: "document-open-recent-symbolic"
-                enabled: settings && settings.recentFiles.length > 0
+                enabled: Settings.recentFiles.length > 0
 
                 Instantiator {
-                    model: settings ? settings.recentFiles : []
+                    model: Settings.recentFiles
                     delegate: Action {
                         required property string modelData
                         text: modelData.replace(/&/g, "&&")
-                        onTriggered: conductor.openFilePath(modelData)
+                        onTriggered: Conductor.openFilePath(modelData)
                     }
                     onObjectAdded: function(index, object) {
                         recentMenu.insertAction(index, object);
@@ -52,14 +54,14 @@ ApplicationWindow {
                 }
 
                 MenuSeparator {
-                    visible: settings && settings.recentFiles.length > 0
+                    visible: Settings.recentFiles.length > 0
                 }
 
                 Action {
                     text: qsTr("&Clear")
                     icon.name: "edit-clear-symbolic"
-                    enabled: settings && settings.recentFiles.length > 0
-                    onTriggered: settings.clearRecentFiles()
+                    enabled: Settings.recentFiles.length > 0
+                    onTriggered: Settings.clearRecentFiles()
                 }
             }
         }
@@ -69,22 +71,18 @@ ApplicationWindow {
                 id: toggleKeyboardAction
                 text: qsTr("&Keyboard")
                 checkable: true
-                checked: settings ? settings.keyboardVisible : true
+                checked: Settings.keyboardVisible
                 onToggled: {
-                    if (settings) {
-                        settings.keyboardVisible = checked;
-                    }
+                    Settings.keyboardVisible = checked;
                 }
             }
             Action {
                 id: toggleMidiAction
                 text: qsTr("&MIDI")
                 checkable: true
-                checked: settings ? settings.midiToolbarVisible : true
+                checked: Settings.midiToolbarVisible
                 onToggled: {
-                    if (settings) {
-                        settings.midiToolbarVisible = checked;
-                    }
+                    Settings.midiToolbarVisible = checked;
                 }
             }
         }
@@ -94,11 +92,9 @@ ApplicationWindow {
                 id: toggleHarpsichordAction
                 text: qsTr("&Harpsichord Feedback")
                 checkable: true
-                checked: midiManager ? midiManager.harpsichordFeedbackEnabled : true
+                checked: MidiManager.harpsichordFeedbackEnabled
                 onTriggered: {
-                    if (midiManager) {
-                        midiManager.harpsichordFeedbackEnabled = !midiManager.harpsichordFeedbackEnabled;
-                    }
+                    MidiManager.harpsichordFeedbackEnabled = !MidiManager.harpsichordFeedbackEnabled;
                 }
             }
         }
@@ -114,7 +110,7 @@ ApplicationWindow {
 
     Dialog {
         id: aboutDialog
-        title: qsTr("About %1").arg(Qt.application.name || appInfo.name)
+        title: qsTr("About %1").arg(Qt.application.name || AppInfo.name)
         anchors.centerIn: parent
         modal: true
         standardButtons: Dialog.Ok
@@ -139,12 +135,12 @@ ApplicationWindow {
                 ColumnLayout {
                     spacing: 4
                     Label {
-                        text: Qt.application.name || appInfo.name
+                        text: Qt.application.name || AppInfo.name
                         font.bold: true
                         font.pixelSize: 18
                     }
                     Label {
-                        text: qsTr("Version %1").arg(Qt.application.version || appInfo.version)
+                        text: qsTr("Version %1").arg(Qt.application.version || AppInfo.version)
                         color: "#888888"
                         font.pixelSize: 12
                     }
@@ -152,14 +148,14 @@ ApplicationWindow {
             }
 
             Label {
-                text: appInfo.description
+                text: AppInfo.description
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
             }
 
             Label {
-                text: qsTr("Author: %1").arg(appInfo.author)
+                text: qsTr("Author: %1").arg(AppInfo.author)
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 color: "#AAAAAA"
@@ -167,7 +163,7 @@ ApplicationWindow {
             }
 
             Label {
-                text: `<a href=\"${appInfo.url}\">${appInfo.url}</a>`
+                text: `<a href=\"${AppInfo.url}\">${AppInfo.url}</a>`
                 onLinkActivated: function(link) { Qt.openUrlExternally(link) }
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
@@ -188,7 +184,7 @@ ApplicationWindow {
         Label {
             id: settingsErrorLabel
             anchors.fill: parent
-            text: settings ? settings.errorMessage : ""
+            text: Settings.errorMessage
             wrapMode: Text.WordWrap
         }
 
@@ -199,15 +195,15 @@ ApplicationWindow {
     }
 
     Connections {
-        target: settings
+        target: Settings
         function onSettingsError(errorMessage) {
             settingsErrorDialog.show(errorMessage);
         }
     }
 
     Component.onCompleted: {
-        if (settings && settings.hasError) {
-            settingsErrorDialog.show(settings.errorMessage);
+        if (Settings.hasError) {
+            settingsErrorDialog.show(Settings.errorMessage);
         }
     }
 
@@ -233,16 +229,16 @@ ApplicationWindow {
                         text: qsTr("Open File")
                         ToolTip.visible: hovered
                         ToolTip.text: text
-                        onClicked: conductor.showOpenFileDialog()
+                        onClicked: Conductor.showOpenFileDialog()
                     }
                     ToolButton {
                         display: AbstractButton.IconOnly
-                        icon.name: conductor && conductor.isPlaying ? "media-playback-pause-symbolic" : "media-playback-start-symbolic"
-                        text: conductor && conductor.isPlaying ? qsTr("Pause") : qsTr("Play")
+                        icon.name: Conductor.isPlaying ? "media-playback-pause-symbolic" : "media-playback-start-symbolic"
+                        text: Conductor.isPlaying ? qsTr("Pause") : qsTr("Play")
                         ToolTip.visible: hovered
                         ToolTip.text: text
-                        enabled: conductor && conductor.hasScore
-                        onClicked: conductor.togglePlayPause()
+                        enabled: Conductor.hasScore
+                        onClicked: Conductor.togglePlayPause()
                     }
                     ToolButton {
                         display: AbstractButton.IconOnly
@@ -250,8 +246,8 @@ ApplicationWindow {
                         text: qsTr("Stop")
                         ToolTip.visible: hovered
                         ToolTip.text: text
-                        enabled: conductor && conductor.hasScore
-                        onClicked: conductor.stop()
+                        enabled: Conductor.hasScore
+                        onClicked: Conductor.stop()
                     }
                 }
 
@@ -273,9 +269,9 @@ ApplicationWindow {
                 ComboBox {
                     id: modeCombo
                     model: ["Listen", "Play Along", "Follow You"]
-                    currentIndex: conductor ? conductor.playMode : 2
+                    currentIndex: Conductor.playMode
                     onActivated: function(index) {
-                        if (conductor) conductor.playMode = index;
+                        Conductor.playMode = index;
                     }
                 }
 
@@ -285,11 +281,11 @@ ApplicationWindow {
                 }
                 ComboBox {
                     id: instrumentCombo
-                    model: conductor ? conductor.availableInstruments : []
-                    currentIndex: conductor ? conductor.currentInstrumentIndex : 0
-                    enabled: conductor && conductor.hasScore && conductor.availableInstruments.length > 1
+                    model: Conductor.availableInstruments
+                    currentIndex: Conductor.currentInstrumentIndex
+                    enabled: Conductor.hasScore && Conductor.availableInstruments.length > 1
                     onActivated: function(index) {
-                        if (conductor) conductor.currentInstrumentIndex = index;
+                        Conductor.currentInstrumentIndex = index;
                     }
                 }
 
@@ -300,10 +296,10 @@ ApplicationWindow {
                 ComboBox {
                     id: handCombo
                     model: ["Both", "Right", "Left"]
-                    currentIndex: conductor ? conductor.practiceHand : 0
-                    enabled: conductor ? conductor.playMode !== 0 && conductor.selectedInstrumentStaffCount > 1 : true
+                    currentIndex: Conductor.practiceHand
+                    enabled: Conductor.playMode !== 0 && Conductor.selectedInstrumentStaffCount > 1
                     onActivated: function(index) {
-                        if (conductor) conductor.practiceHand = index;
+                        Conductor.practiceHand = index;
                     }
                 }
 
@@ -320,7 +316,7 @@ ApplicationWindow {
                 rows: 2
 
                 Label {
-                    text: qsTr("Key: %1%2").arg(conductor && conductor.transposeOffset > 0 ? "+" : "").arg(conductor ? conductor.transposeOffset : 0)
+                    text: qsTr("Key: %1%2").arg(Conductor.transposeOffset > 0 ? "+" : "").arg(Conductor.transposeOffset)
                 }
 
                 RowLayout {
@@ -330,8 +326,8 @@ ApplicationWindow {
                         text: qsTr("Transpose Down (♭)")
                         ToolTip.visible: hovered
                         ToolTip.text: text
-                        enabled: conductor && conductor.hasScore && conductor.transposeOffset > -12
-                        onClicked: conductor.transposeDown()
+                        enabled: Conductor.hasScore && Conductor.transposeOffset > -12
+                        onClicked: Conductor.transposeDown()
                     }
                     ToolButton {
                         display: AbstractButton.IconOnly
@@ -339,8 +335,8 @@ ApplicationWindow {
                         text: qsTr("Transpose Up (♯)")
                         ToolTip.visible: hovered
                         ToolTip.text: text
-                        enabled: conductor && conductor.hasScore && conductor.transposeOffset < 12
-                        onClicked: conductor.transposeUp()
+                        enabled: Conductor.hasScore && Conductor.transposeOffset < 12
+                        onClicked: Conductor.transposeUp()
                     }
                     ToolButton {
                         display: AbstractButton.IconOnly
@@ -348,8 +344,8 @@ ApplicationWindow {
                         text: qsTr("Reset Transpose")
                         ToolTip.visible: hovered
                         ToolTip.text: text
-                        enabled: conductor && conductor.hasScore && conductor.transposeOffset !== 0
-                        onClicked: conductor.resetTranspose()
+                        enabled: Conductor.hasScore && Conductor.transposeOffset !== 0
+                        onClicked: Conductor.resetTranspose()
                     }
                 }
 
@@ -370,14 +366,12 @@ ApplicationWindow {
                 RowLayout {
                     ToolButton {
                         display: AbstractButton.IconOnly
-                        icon.name: conductor && conductor.viewMode === 1 ? "view-media-playlist-symbolic" : "view-continuous-symbolic"
-                        text: conductor && conductor.viewMode === 1 ? qsTr("Page View") : qsTr("Single Line")
+                        icon.name: Conductor.viewMode === 1 ? "view-media-playlist-symbolic" : "view-continuous-symbolic"
+                        text: Conductor.viewMode === 1 ? qsTr("Page View") : qsTr("Single Line")
                         ToolTip.visible: hovered
-                        ToolTip.text: conductor && conductor.viewMode === 1 ? qsTr("Switch to Page View") : qsTr("Switch to Single Line View")
+                        ToolTip.text: Conductor.viewMode === 1 ? qsTr("Switch to Page View") : qsTr("Switch to Single Line View")
                         onClicked: {
-                            if (conductor) {
-                                conductor.viewMode = conductor.viewMode === 1 ? 0 : 1;
-                            }
+                            Conductor.viewMode = Conductor.viewMode === 1 ? 0 : 1;
                         }
                     }
                     ToolButton {
@@ -386,7 +380,7 @@ ApplicationWindow {
                         text: qsTr("Zoom Out")
                         ToolTip.visible: hovered
                         ToolTip.text: text
-                        enabled: conductor && conductor.hasScore
+                        enabled: Conductor.hasScore
                         onClicked: notationView.zoomOut()
                     }
                     ToolButton {
@@ -395,7 +389,7 @@ ApplicationWindow {
                         text: qsTr("Zoom In")
                         ToolTip.visible: hovered
                         ToolTip.text: text
-                        enabled: conductor && conductor.hasScore
+                        enabled: Conductor.hasScore
                         onClicked: notationView.zoomIn()
                     }
                     ToolButton {
@@ -404,7 +398,7 @@ ApplicationWindow {
                         text: qsTr("Fit Width")
                         ToolTip.visible: hovered
                         ToolTip.text: text
-                        enabled: conductor && conductor.hasScore
+                        enabled: Conductor.hasScore
                         onClicked: notationView.zoomToPageWidth()
                     }
                 }
@@ -420,16 +414,16 @@ ApplicationWindow {
                 rowSpacing: 2
                 rows: 2
                 Label {
-                    text: qsTr("Tempo: %1%").arg(Math.round((conductor ? conductor.tempoMultiplier : 1.0) * 100))
+                    text: qsTr("Tempo: %1%").arg(Math.round(Conductor.tempoMultiplier * 100))
                 }
                 Slider {
                     id: tempoSlider
                     from: 0.2
                     to: 2.0
-                    value: conductor ? conductor.tempoMultiplier : 1.0
+                    value: Conductor.tempoMultiplier
                     stepSize: 0.05
                     onMoved: {
-                        if (conductor) conductor.tempoMultiplier = value;
+                        Conductor.tempoMultiplier = value;
                     }
                 }
             }
@@ -454,12 +448,12 @@ ApplicationWindow {
                     ComboBox {
                         id: midiCombo
                         Layout.preferredWidth: 220
-                        model: midiManager ? midiManager.availableDevices : []
-                        currentIndex: midiManager && midiManager.currentDevice.length > 0
-                                      ? model.indexOf(midiManager.currentDevice)
+                        model: MidiManager.availableDevices
+                        currentIndex: MidiManager.currentDevice.length > 0
+                                      ? model.indexOf(MidiManager.currentDevice)
                                       : 0
                         onActivated: function(index) {
-                            if (midiManager) midiManager.connectDeviceByIndex(index);
+                            MidiManager.connectDeviceByIndex(index);
                         }
                     }
                     ToolSeparator {}
@@ -472,12 +466,12 @@ ApplicationWindow {
                     ComboBox {
                         id: midiOutCombo
                         Layout.preferredWidth: 220
-                        model: midiManager ? midiManager.availableOutputDevices : []
-                        currentIndex: midiManager && midiManager.currentOutputDevice.length > 0
-                                      ? model.indexOf(midiManager.currentOutputDevice)
+                        model: MidiManager.availableOutputDevices
+                        currentIndex: MidiManager.currentOutputDevice.length > 0
+                                      ? model.indexOf(MidiManager.currentOutputDevice)
                                       : 0
                         onActivated: function(index) {
-                            if (midiManager) midiManager.connectOutputDeviceByIndex(index);
+                            MidiManager.connectOutputDeviceByIndex(index);
                         }
                     }
                     ToolSeparator {}
@@ -485,7 +479,7 @@ ApplicationWindow {
                 ColumnLayout {
                     spacing: 2
                     Label {
-                        text: qsTr("MIDI Gain: %1%").arg(Math.round((midiManager ? midiManager.outputVelocityGain : 1.0) * 100))
+                        text: qsTr("MIDI Gain: %1%").arg(Math.round(MidiManager.outputVelocityGain * 100))
                     }
                     Slider {
                         id: midiGainSlider
@@ -493,9 +487,9 @@ ApplicationWindow {
                         from: 0.5
                         to: 2.0
                         stepSize: 0.05
-                        value: midiManager ? midiManager.outputVelocityGain : 1.0
+                        value: MidiManager.outputVelocityGain
                         onMoved: {
-                            if (midiManager) midiManager.outputVelocityGain = value;
+                            MidiManager.outputVelocityGain = value;
                         }
                     }
                 }
@@ -504,18 +498,18 @@ ApplicationWindow {
 
         // Score area
         Item {
+            id: scoreArea
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
 
             PianoBoosterPaintView {
                 id: notationView
-                practiceConductor: conductor
-                anchors.fill: parent
+                practiceConductor: Conductor
+                anchors.fill: scoreArea
                 focus: true
 
                 Component.onCompleted: {
-                    notationView.practiceConductor = conductor;
                     notationView.load();
                     notationView.forceFocusIn();
                 }
@@ -524,42 +518,42 @@ ApplicationWindow {
                 onHeightChanged: recenterCurrentChord()
 
                 function recenterCurrentChord() {
-                    if (conductor && conductor.hasScore && conductor.viewMode === 1) {
-                        centerOnLogicalRect(conductor.currentChordLogicalRect);
+                    if (Conductor.hasScore && Conductor.viewMode === 1) {
+                        centerOnLogicalRect(Conductor.currentChordLogicalRect);
                     }
                 }
 
                 Connections {
-                    target: conductor
+                    target: Conductor
                     function onScoreChanged() {
-                        if (!conductor || !conductor.hasScore) return;
-                        if (conductor.viewMode === 0) {
+                        if (!Conductor.hasScore) return;
+                        if (Conductor.viewMode === 0) {
                             notationView.zoomToPageWidth();
                         } else {
-                            notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
+                            notationView.centerOnLogicalRect(Conductor.currentChordLogicalRect);
                         }
                     }
                     function onViewModeChanged() {
-                        if (!conductor || !conductor.hasScore) return;
-                        if (conductor.viewMode === 0) {
+                        if (!Conductor.hasScore) return;
+                        if (Conductor.viewMode === 0) {
                             notationView.zoomToPageWidth();
                         } else {
-                            notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
+                            notationView.centerOnLogicalRect(Conductor.currentChordLogicalRect);
                         }
                     }
                     function onStopped() {
-                        if (conductor.viewMode === 1) {
-                            notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
+                        if (Conductor.viewMode === 1) {
+                            notationView.centerOnLogicalRect(Conductor.currentChordLogicalRect);
                         }
                     }
                     function onExpectedNoteChanged() {
-                        if (conductor && conductor.hasScore) {
-                            if (conductor.viewMode === 1) {
-                                if (conductor.playMode === 1 && !conductor.isPlaying && !window.userScrolling) {
-                                    notationView.centerOnLogicalRect(conductor.currentChordLogicalRect);
+                        if (Conductor.hasScore) {
+                            if (Conductor.viewMode === 1) {
+                                if (Conductor.playMode === 1 && !Conductor.isPlaying && !mainWindow.userScrolling) {
+                                    notationView.centerOnLogicalRect(Conductor.currentChordLogicalRect);
                                 }
                             } else {
-                                notationView.ensureLogicalRectVisible(conductor.currentChordLogicalRect);
+                                notationView.ensureLogicalRectVisible(Conductor.currentChordLogicalRect);
                             }
                         }
                         notationView.update();
@@ -575,8 +569,8 @@ ApplicationWindow {
                 Connections {
                     target: notationView
                     function onUserScrolled() {
-                        if (conductor && conductor.viewMode === 1 && conductor.hasScore) {
-                            conductor.seekToLogicalX(notationView.centerLogicalX());
+                        if (Conductor.viewMode === 1 && Conductor.hasScore) {
+                            Conductor.seekToLogicalX(notationView.centerLogicalX());
                         }
                     }
                 }
@@ -591,7 +585,7 @@ ApplicationWindow {
                     color: "#2979FF"
                     opacity: 0.8
                     z: 5
-                    visible: conductor && conductor.hasScore && conductor.viewMode === 1
+                    visible: Conductor.hasScore && Conductor.viewMode === 1
 
                     // Top indicator head
                     Rectangle {
@@ -621,12 +615,12 @@ ApplicationWindow {
                     id: currentNoteMarker
                     color: "#2979FF"
                     opacity: 0.6
-                    visible: conductor && conductor.hasScore && conductor.viewMode === 0 && conductor.currentChordLogicalRect.width > 0
+                    visible: Conductor.hasScore && Conductor.viewMode === 0 && Conductor.currentChordLogicalRect.width > 0
 
                     // Keep mapped to notation view position
                     function updatePosition() {
-                        if (!conductor || !conductor.hasScore) return;
-                        var r = notationView.mapFromLogical(conductor.currentChordLogicalRect);
+                        if (!Conductor.hasScore) return;
+                        const r = notationView.mapFromLogical(Conductor.currentChordLogicalRect);
                         if (r.width > 0 && r.height > 0) {
                             currentNoteMarker.x = r.x;
                             currentNoteMarker.y = r.y;
@@ -636,7 +630,7 @@ ApplicationWindow {
                     }
 
                     Connections {
-                        target: conductor
+                        target: Conductor
                         function onExpectedNoteChanged() {
                             currentNoteMarker.updatePosition();
                         }
@@ -652,17 +646,17 @@ ApplicationWindow {
 
                 // Keyboard handling for practicing on PC keyboard without MIDI hardware
                 Keys.onPressed: function(event) {
-                    var pitch = keyToPitch(event.key);
-                    if (pitch !== -1 && midiManager) {
-                        midiManager.playKeyboardNote(pitch, 100, true);
+                    const pitch = mainWindow.keyToPitch(event.key);
+                    if (pitch !== -1) {
+                        MidiManager.playKeyboardNote(pitch, 100, true);
                         event.accepted = true;
                     }
                 }
 
                 Keys.onReleased: function(event) {
-                    var pitch = keyToPitch(event.key);
-                    if (pitch !== -1 && midiManager) {
-                        midiManager.playKeyboardNote(pitch, 0, false);
+                    const pitch = mainWindow.keyToPitch(event.key);
+                    if (pitch !== -1) {
+                        MidiManager.playKeyboardNote(pitch, 0, false);
                         event.accepted = true;
                     }
                 }
@@ -691,42 +685,42 @@ ApplicationWindow {
                 anchors.bottom: parent.bottom
                 orientation: Qt.Horizontal
 
-                readonly property bool usePracticeRange: conductor && conductor.hasScore && conductor.viewMode === 1
+                readonly property bool usePracticeRange: Conductor.hasScore && Conductor.viewMode === 1
                 readonly property real practiceSpan: usePracticeRange
-                                                      ? Math.max(conductor.lastChordLogicalCenterX - conductor.firstChordLogicalCenterX, 0)
+                                                      ? Math.max(Conductor.lastChordLogicalCenterX - Conductor.firstChordLogicalCenterX, 0)
                                                       : 0
                 readonly property real fullSpan: practiceSpan + notationView.viewport.width
                 readonly property real practiceThumbSize: fullSpan > 0
                                                           ? Math.min(1.0, notationView.viewport.width / fullSpan)
                                                           : 0
                 readonly property real minViewportLeft: usePracticeRange
-                                                        ? conductor.firstChordLogicalCenterX - notationView.viewport.width / 2.0
+                                                        ? Conductor.firstChordLogicalCenterX - notationView.viewport.width / 2.0
                                                         : 0
 
                 function practicePosition() {
                     if (!usePracticeRange || fullSpan <= 0) {
                         return 0;
                     }
-                    var p = (notationView.viewport.x - minViewportLeft) / fullSpan;
+                    const p = (notationView.viewport.x - minViewportLeft) / fullSpan;
                     return Math.max(0, Math.min(1 - practiceThumbSize, p));
                 }
 
                 size: usePracticeRange ? practiceThumbSize : notationView.horizontalScrollbarSize
                 position: usePracticeRange ? practicePosition() : notationView.startHorizontalScrollPosition
                 visible: size < 1.0
-                onPressedChanged: window.userScrolling = pressed
+                onPressedChanged: mainWindow.userScrolling = pressed
                 onPositionChanged: {
                     if (!pressed) {
                         return;
                     }
                     if (usePracticeRange) {
-                        var targetLeft = minViewportLeft + position * fullSpan;
+                        const targetLeft = minViewportLeft + position * fullSpan;
                         notationView.moveCanvas(notationView.viewport.x - targetLeft, 0);
-                        conductor.seekToLogicalX(notationView.centerLogicalX());
+                        Conductor.seekToLogicalX(notationView.centerLogicalX());
                     } else {
                         notationView.scrollHorizontal(position);
-                        if (conductor && conductor.viewMode === 1 && conductor.hasScore) {
-                            conductor.seekToLogicalX(notationView.centerLogicalX());
+                        if (Conductor.viewMode === 1 && Conductor.hasScore) {
+                            Conductor.seekToLogicalX(notationView.centerLogicalX());
                         }
                     }
                 }
@@ -743,7 +737,7 @@ ApplicationWindow {
                 color: "#CC202020"
                 border.color: "#40FFFFFF"
                 border.width: 1
-                visible: conductor && conductor.hasScore && conductor.playMode !== 0
+                visible: Conductor.hasScore && Conductor.playMode !== 0
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -757,8 +751,8 @@ ApplicationWindow {
                             font.pixelSize: 12
                         }
                         Label {
-                            text: conductor && conductor.currentChordName.length > 0
-                                  ? conductor.currentChordName
+                            text: Conductor.currentChordName.length > 0
+                                  ? Conductor.currentChordName
                                   : "-"
                             color: "#00E676"
                             font.pixelSize: 14
@@ -773,14 +767,14 @@ ApplicationWindow {
                             font.pixelSize: 12
                         }
                         Label {
-                            text: rating ? Math.round(rating.rating) + "%" : "100%"
+                            text: Math.round(Rating.rating) + "%"
                             color: "#FFFFFF"
                             font.pixelSize: 13
                             font.bold: true
                         }
                         Item { Layout.fillWidth: true }
                         Label {
-                            text: rating ? (rating.playedNotes + " / " + rating.totalNotes) : "0 / 0"
+                            text: Rating.playedNotes + " / " + Rating.totalNotes
                             color: "#888888"
                             font.pixelSize: 11
                         }
@@ -796,15 +790,16 @@ ApplicationWindow {
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            height: 10
+                            implicitHeight: 10
+                            Layout.preferredHeight: 10
                             radius: 5
                             color: "#444444"
 
                             Rectangle {
-                                width: parent.width * (rating ? rating.accuracy : 0.5)
+                                width: parent.width * Rating.accuracy
                                 height: parent.height
                                 radius: 5
-                                color: rating ? rating.accuracyColor : "#FF9966"
+                                color: Rating.accuracyColor
                             }
                         }
                     }
@@ -816,7 +811,8 @@ ApplicationWindow {
         Rectangle {
             id: pianoKeyboard
             Layout.fillWidth: true
-            height: 95
+            implicitHeight: 95
+            Layout.preferredHeight: 95
             visible: toggleKeyboardAction.checked
             color: "#181818"
             border.color: "#2C2C2C"
@@ -856,8 +852,10 @@ ApplicationWindow {
 
                 delegate: Rectangle {
                     id: whiteKey
+                    required property int index
+                    required property var modelData
                     property int pitch: modelData.pitch
-                    property bool isExpected: conductor && conductor.expectedNotes.indexOf(pitch) !== -1
+                    property bool isExpected: Conductor.expectedNotes.indexOf(pitch) !== -1
 
                     x: index * pianoKeyboard.whiteKeyWidth
                     y: 0
@@ -876,14 +874,10 @@ ApplicationWindow {
                         id: whiteMouseArea
                         anchors.fill: parent
                         onPressed: {
-                            if (midiManager) {
-                                midiManager.playKeyboardNote(whiteKey.pitch, 100, true);
-                            }
+                            MidiManager.playKeyboardNote(whiteKey.pitch, 100, true);
                         }
                         onReleased: {
-                            if (midiManager) {
-                                midiManager.playKeyboardNote(whiteKey.pitch, 0, false);
-                            }
+                            MidiManager.playKeyboardNote(whiteKey.pitch, 0, false);
                         }
                     }
 
@@ -891,10 +885,10 @@ ApplicationWindow {
                         anchors.bottom: parent.bottom
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottomMargin: 4
-                        text: modelData.name && modelData.name.startsWith("C") ? modelData.name : ""
+                        text: whiteKey.modelData.name && whiteKey.modelData.name.startsWith("C") ? whiteKey.modelData.name : ""
                         font.pixelSize: 9
-                        font.bold: modelData.name === "C4"
-                        color: whiteKey.isExpected ? "#FFFFFF" : (modelData.name === "C4" ? "#2979FF" : "#999999")
+                        font.bold: whiteKey.modelData.name === "C4"
+                        color: whiteKey.isExpected ? "#FFFFFF" : (whiteKey.modelData.name === "C4" ? "#2979FF" : "#999999")
                         visible: text.length > 0
                     }
                 }
@@ -906,8 +900,9 @@ ApplicationWindow {
 
                 delegate: Rectangle {
                     id: blackKey
+                    required property var modelData
                     property int pitch: modelData.pitch
-                    property bool isExpected: conductor && conductor.expectedNotes.indexOf(pitch) !== -1
+                    property bool isExpected: Conductor.expectedNotes.indexOf(pitch) !== -1
 
                     x: modelData.whiteIndex * pianoKeyboard.whiteKeyWidth - (pianoKeyboard.blackKeyWidth / 2.0)
                     y: 0
@@ -927,14 +922,10 @@ ApplicationWindow {
                         id: blackMouseArea
                         anchors.fill: parent
                         onPressed: {
-                            if (midiManager) {
-                                midiManager.playKeyboardNote(blackKey.pitch, 100, true);
-                            }
+                            MidiManager.playKeyboardNote(blackKey.pitch, 100, true);
                         }
                         onReleased: {
-                            if (midiManager) {
-                                midiManager.playKeyboardNote(blackKey.pitch, 0, false);
-                            }
+                            MidiManager.playKeyboardNote(blackKey.pitch, 0, false);
                         }
                     }
                 }

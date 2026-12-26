@@ -3,6 +3,10 @@
 
 #include <QColor>
 #include <QObject>
+#include <qqmlintegration.h>
+
+QT_FORWARD_DECLARE_CLASS(QQmlEngine)
+QT_FORWARD_DECLARE_CLASS(QJSEngine)
 
 namespace PianoBooster {
 
@@ -11,6 +15,8 @@ namespace PianoBooster {
  */
 class Rating : public QObject {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(qreal accuracy READ accuracy NOTIFY accuracyChanged)
     Q_PROPERTY(qreal rating READ rating NOTIFY ratingChanged)
     Q_PROPERTY(QColor accuracyColor READ accuracyColor NOTIFY accuracyColorChanged)
@@ -21,7 +27,8 @@ class Rating : public QObject {
     Q_PROPERTY(bool isAccuracyGood READ isAccuracyGood NOTIFY accuracyChanged)
 
 public:
-    explicit Rating(QObject *parent = nullptr);
+    explicit Rating(QObject *parent);
+    static Rating *create(QQmlEngine *qmlEngine, QJSEngine *engine);
 
     qreal accuracy() const;
     qreal rating() const;

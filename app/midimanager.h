@@ -3,12 +3,16 @@
 
 #include <QObject>
 #include <QStringList>
+#include <qqmlintegration.h>
 
 #include "async/asyncable.h"
 #include "global/modularity/ioc.h"
 #include "midi/imidiinport.h"
 #include "midi/imidioutport.h"
 #include "midi/imidiconfiguration.h"
+
+QT_FORWARD_DECLARE_CLASS(QQmlEngine)
+QT_FORWARD_DECLARE_CLASS(QJSEngine)
 
 namespace PianoBooster {
 
@@ -17,6 +21,8 @@ namespace PianoBooster {
  */
 class MidiManager : public QObject, public muse::async::Asyncable, public muse::Contextable {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(QStringList availableDevices READ availableDevices NOTIFY devicesChanged)
     Q_PROPERTY(QString currentDevice READ currentDevice WRITE setCurrentDevice NOTIFY currentDeviceChanged)
     Q_PROPERTY(bool isConnected READ isConnected NOTIFY connectionChanged)
@@ -27,8 +33,9 @@ class MidiManager : public QObject, public muse::async::Asyncable, public muse::
     Q_PROPERTY(bool harpsichordFeedbackEnabled READ isHarpsichordFeedbackEnabled WRITE setHarpsichordFeedbackEnabled NOTIFY harpsichordFeedbackEnabledChanged)
 
 public:
-    explicit MidiManager(const muse::modularity::ContextPtr &iocCtx = nullptr, QObject *parent = nullptr);
+    explicit MidiManager(const muse::modularity::ContextPtr &iocCtx, QObject *parent = nullptr);
     ~MidiManager() override;
+    static MidiManager *create(QQmlEngine *qmlEngine, QJSEngine *engine);
 
     void init();
 

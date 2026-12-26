@@ -3,6 +3,10 @@
 
 #include <QObject>
 #include <QString>
+#include <qqmlintegration.h>
+
+QT_FORWARD_DECLARE_CLASS(QQmlEngine)
+QT_FORWARD_DECLARE_CLASS(QJSEngine)
 
 namespace PianoBooster {
 
@@ -11,6 +15,8 @@ namespace PianoBooster {
  */
 class AppInfo : public QObject {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(QString name READ name CONSTANT)
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(QString description READ description CONSTANT)
@@ -18,7 +24,8 @@ class AppInfo : public QObject {
     Q_PROPERTY(QString url READ url CONSTANT)
 
 public:
-    explicit AppInfo(QObject *parent = nullptr);
+    explicit AppInfo(QObject *parent);
+    static AppInfo *create(QQmlEngine *qmlEngine, QJSEngine *engine);
 
     QString name() const;
     QString version() const;

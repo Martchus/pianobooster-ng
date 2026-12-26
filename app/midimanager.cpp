@@ -1,4 +1,5 @@
 #include "midimanager.h"
+#include "helpers.h"
 
 #include <algorithm>
 #include <cmath>
@@ -29,6 +30,14 @@ MidiManager::~MidiManager()
     if (m_midiInPort && m_midiInPort->isConnected()) {
         m_midiInPort->disconnect();
     }
+}
+
+/*!
+ * \brief Returns the singleton instance for QML.
+ */
+MidiManager *MidiManager::create(QQmlEngine *qmlEngine, QJSEngine *engine)
+{
+    return dataObjectFromProperty<MidiManager>(qmlEngine, engine);
 }
 
 void MidiManager::init()

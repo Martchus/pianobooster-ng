@@ -13,6 +13,7 @@ set(HEADER_FILES
     appinfo.h
     conductor.h
     followyoutracker.h
+    helpers.h
     midimanager.h
     rating.h
     alsaworkaround.h
@@ -86,6 +87,9 @@ qt_add_qml_module(
     "PianoBooster"
     VERSION
     1.0
+    DEPENDENCIES
+    MuseScore.NotationScene
+    Muse.UiComponents
     QML_FILES
     ${QML_MAIN_FILES}
     SOURCES
@@ -189,7 +193,7 @@ endif ()
 if (BUILD_TESTING)
     use_qt_module(MODULE Test PREFIX "${QT_PACKAGE_PREFIX}" LIBRARIES_VARIABLE TEST_LIBS)
     qt_add_executable(ratingtests tests/ratingtests.cpp rating.cpp rating.h)
-    target_link_libraries(ratingtests PRIVATE Qt6::Core ${TEST_LIBS} Qt6::Gui)
+    target_link_libraries(ratingtests PRIVATE Qt6::Core ${TEST_LIBS} Qt6::Gui Qt6::Qml)
     add_test(NAME ratingtests COMMAND ratingtests)
 
     qt_add_executable(followyoutrackertests tests/followyoutrackertests.cpp followyoutracker.cpp followyoutracker.h)

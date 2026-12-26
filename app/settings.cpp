@@ -1,4 +1,5 @@
 #include "settings.h"
+#include "helpers.h"
 #include "conductor.h"
 #include "midimanager.h"
 
@@ -55,6 +56,14 @@ Settings::~Settings()
     if (m_saveTimer.isActive()) {
         save();
     }
+}
+
+/*!
+ * \brief Returns the singleton instance for QML.
+ */
+Settings *Settings::create(QQmlEngine *qmlEngine, QJSEngine *engine)
+{
+    return dataObjectFromProperty<Settings>(qmlEngine, engine);
 }
 
 /*!

@@ -17,7 +17,7 @@ private Q_SLOTS:
 
 void RatingTests::testInitialState()
 {
-    auto rating = Rating();
+    auto rating = Rating(nullptr);
     QCOMPARE(rating.accuracy(), 0.5);
     QCOMPARE(rating.rating(), 100.0);
     QCOMPARE(rating.totalNotes(), 0);
@@ -28,7 +28,7 @@ void RatingTests::testInitialState()
 
 void RatingTests::testAccuracyStepUp()
 {
-    auto rating = Rating();
+    auto rating = Rating(nullptr);
     auto initialAccuracy = rating.accuracy();
 
     rating.addTotalNotes(1);
@@ -39,7 +39,7 @@ void RatingTests::testAccuracyStepUp()
 
 void RatingTests::testAccuracyStepDown()
 {
-    auto rating = Rating();
+    auto rating = Rating(nullptr);
     auto initialAccuracy = rating.accuracy();
 
     rating.addLateNotes(1);
@@ -50,7 +50,7 @@ void RatingTests::testAccuracyStepDown()
 
 void RatingTests::testRatingPercentage()
 {
-    auto rating = Rating();
+    auto rating = Rating(nullptr);
     rating.addTotalNotes(10);
     rating.addPlayedNotes(8);
     rating.addLateNotes(1);
@@ -62,7 +62,7 @@ void RatingTests::testRatingPercentage()
 
 void RatingTests::testBounds()
 {
-    auto rating = Rating();
+    auto rating = Rating(nullptr);
     for (auto i = int(0); i < 100; ++i) {
         rating.addLateNotes(1);
         rating.calculateAccuracy(false);

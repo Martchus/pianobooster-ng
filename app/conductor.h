@@ -14,11 +14,15 @@
 #include <QTimer>
 #include <QUrl>
 #include <chrono>
+#include <qqmlintegration.h>
 #include <vector>
 
 #include "async/asyncable.h"
 #include "global/modularity/ioc.h"
 #include "project/inotationproject_fwd.h"
+
+QT_FORWARD_DECLARE_CLASS(QQmlEngine)
+QT_FORWARD_DECLARE_CLASS(QJSEngine)
 
 namespace mu::engraving {
 class Score;
@@ -49,6 +53,8 @@ struct WrongNoteIndicator {
  */
 class Conductor : public QObject, public muse::async::Asyncable, public muse::Contextable {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(PianoBooster::Rating *rating READ rating CONSTANT)
     Q_PROPERTY(bool hasScore READ hasScore NOTIFY scoreChanged)
     Q_PROPERTY(QString scoreTitle READ scoreTitle NOTIFY scoreChanged)
@@ -91,6 +97,7 @@ public:
 
     explicit Conductor(const muse::modularity::ContextPtr &iocCtx, QObject *parent = nullptr);
     ~Conductor() override;
+    static Conductor *create(QQmlEngine *qmlEngine, QJSEngine *engine);
 
     Rating *rating();
     bool hasScore() const;

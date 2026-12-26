@@ -1,5 +1,6 @@
 #include "pianoboosterapp.h"
 #include "appinfo.h"
+#include "helpers.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -108,13 +109,13 @@ bool PianoBoosterApp::loadMainWindow(const muse::modularity::ContextPtr &ctxId)
 
     auto uiengine = muse::modularity::ioc(ctxId)->resolve<muse::ui::IUiEngine>("app");
     if (uiengine && uiengine->qmlAppEngine()) {
-        m_appInfo = std::make_unique<AppInfo>();
-        auto *const rootCtx = uiengine->qmlAppEngine()->rootContext();
-        rootCtx->setContextProperty(QStringLiteral("conductor"), m_conductor.get());
-        rootCtx->setContextProperty(QStringLiteral("midiManager"), m_midiManager.get());
-        rootCtx->setContextProperty(QStringLiteral("rating"), m_conductor->rating());
-        rootCtx->setContextProperty(QStringLiteral("appInfo"), m_appInfo.get());
-        rootCtx->setContextProperty(QStringLiteral("settings"), m_settings.get());
+        m_appInfo = std::make_unique<AppInfo>(nullptr);
+        auto *const qmlEngine = uiengine->qmlAppEngine();
+        dataObjectToProperty(qmlEngine, m_conductor.get());
+        dataObjectToProperty(qmlEngine, m_midiManager.get());
+        dataObjectToProperty(qmlEngine, m_conductor->rating());
+        dataObjectToProperty(qmlEngine, m_appInfo.get());
+        dataObjectToProperty(qmlEngine, m_settings.get());
     }
 
     return muse::ui::GuiApplication::loadMainWindow(ctxId);

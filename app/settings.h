@@ -5,8 +5,11 @@
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+#include <qqmlintegration.h>
 
 QT_FORWARD_DECLARE_CLASS(QSettings)
+QT_FORWARD_DECLARE_CLASS(QQmlEngine)
+QT_FORWARD_DECLARE_CLASS(QJSEngine)
 
 namespace PianoBooster {
 
@@ -15,6 +18,8 @@ class MidiManager;
 
 class Settings : public QObject {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(bool keyboardVisible READ isKeyboardVisible WRITE setKeyboardVisible NOTIFY keyboardVisibleChanged)
     Q_PROPERTY(bool midiToolbarVisible READ isMidiToolbarVisible WRITE setMidiToolbarVisible NOTIFY midiToolbarVisibleChanged)
     Q_PROPERTY(QStringList recentFiles READ recentFiles NOTIFY recentFilesChanged)
@@ -24,6 +29,7 @@ class Settings : public QObject {
 public:
     explicit Settings(Conductor *conductor, MidiManager *midiManager, QObject *parent = nullptr);
     ~Settings() override;
+    static Settings *create(QQmlEngine *qmlEngine, QJSEngine *engine);
 
     bool isKeyboardVisible() const;
     void setKeyboardVisible(bool visible);

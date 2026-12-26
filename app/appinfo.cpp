@@ -1,4 +1,5 @@
 #include "appinfo.h"
+#include "helpers.h"
 
 #include "resources/config.h"
 
@@ -14,6 +15,14 @@ namespace PianoBooster {
 AppInfo::AppInfo(QObject *parent)
     : QObject(parent)
 {
+}
+
+/*!
+ * \brief Returns the singleton instance for QML.
+ */
+AppInfo *AppInfo::create(QQmlEngine *qmlEngine, QJSEngine *engine)
+{
+    return dataObjectFromProperty<AppInfo>(qmlEngine, engine);
 }
 
 /*!

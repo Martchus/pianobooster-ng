@@ -1,4 +1,5 @@
 #include "rating.h"
+#include "helpers.h"
 
 #include <array>
 
@@ -36,6 +37,14 @@ Rating::Rating(QObject *parent)
     , m_currentColor(QColor(255, 153, 102))
     , m_goodAccuracyFlag(false)
 {
+}
+
+/*!
+ * \brief Returns the singleton instance for QML.
+ */
+Rating *Rating::create(QQmlEngine *qmlEngine, QJSEngine *engine)
+{
+    return dataObjectFromProperty<Rating>(qmlEngine, engine);
 }
 
 qreal Rating::accuracy() const
