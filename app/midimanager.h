@@ -55,6 +55,8 @@ public:
     void restoreInputDevice(const QString &deviceName);
     void restoreOutputDevice(const QString &deviceName);
 
+    Q_INVOKABLE static int keyToPitch(int key);
+
 public Q_SLOTS:
     void refreshDevices();
     void connectDeviceByIndex(int index);
@@ -64,6 +66,7 @@ public Q_SLOTS:
     void connectOutputDeviceByIndex(int index);
     void connectNoOutputDevice();
     void playKeyboardNote(int pitch, int velocity, bool isPress);
+    bool playKeyboardNoteByKey(int key, bool isPress = true);
     void playWrongNote(int pitch, int velocity, bool isPress);
     void onWrongNotePlayed(int pitch, int velocity);
     void onWrongNoteReleased(int pitch);

@@ -608,21 +608,8 @@ ApplicationWindow {
                 }
 
                 // Keyboard handling for practicing on PC keyboard without MIDI hardware
-                Keys.onPressed: function(event) {
-                    const pitch = mainWindow.keyToPitch(event.key);
-                    if (pitch !== -1) {
-                        MidiManager.playKeyboardNote(pitch, 100, true);
-                        event.accepted = true;
-                    }
-                }
-
-                Keys.onReleased: function(event) {
-                    const pitch = mainWindow.keyToPitch(event.key);
-                    if (pitch !== -1) {
-                        MidiManager.playKeyboardNote(pitch, 0, false);
-                        event.accepted = true;
-                    }
-                }
+                Keys.onPressed: (event) => event.accepted = MidiManager.playKeyboardNoteByKey(event.key)
+                Keys.onReleased: (event) => event.accepted = MidiManager.playKeyboardNoteByKey(event.key, false)
             }
 
             ScrollBar {
@@ -881,30 +868,6 @@ ApplicationWindow {
                     }
                 }
             }
-        }
-    }
-
-    // Helper mapping PC keyboard keys to MIDI pitches (Middle C = C4 = 60)
-    function keyToPitch(key) {
-        switch (key) {
-            case Qt.Key_A: return 60; // C4
-            case Qt.Key_W: return 61; // C#4
-            case Qt.Key_S: return 62; // D4
-            case Qt.Key_E: return 63; // D#4
-            case Qt.Key_D: return 64; // E4
-            case Qt.Key_F: return 65; // F4
-            case Qt.Key_T: return 66; // F#4
-            case Qt.Key_G: return 67; // G4
-            case Qt.Key_Y: return 68; // G#4
-            case Qt.Key_H: return 69; // A4
-            case Qt.Key_U: return 70; // A#4
-            case Qt.Key_J: return 71; // B4
-            case Qt.Key_K: return 72; // C5
-            case Qt.Key_O: return 73; // C#5
-            case Qt.Key_L: return 74; // D5
-            case Qt.Key_P: return 75; // D#5
-            case Qt.Key_Semicolon: return 76; // E5
-            default: return -1;
         }
     }
 }

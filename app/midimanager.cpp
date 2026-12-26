@@ -426,6 +426,64 @@ void MidiManager::playKeyboardNote(int pitch, int velocity, bool isPress)
 }
 
 /*!
+ * \brief Maps a PC keyboard key code to a MIDI pitch (e.g. Qt::Key_A -> 60 for Middle C). Returns -1 if unmapped.
+ */
+int MidiManager::keyToPitch(int key)
+{
+    switch (key) {
+    case Qt::Key_A:
+        return 60; // C4
+    case Qt::Key_W:
+        return 61; // C#4
+    case Qt::Key_S:
+        return 62; // D4
+    case Qt::Key_E:
+        return 63; // D#4
+    case Qt::Key_D:
+        return 64; // E4
+    case Qt::Key_F:
+        return 65; // F4
+    case Qt::Key_T:
+        return 66; // F#4
+    case Qt::Key_G:
+        return 67; // G4
+    case Qt::Key_Y:
+        return 68; // G#4
+    case Qt::Key_H:
+        return 69; // A4
+    case Qt::Key_U:
+        return 70; // A#4
+    case Qt::Key_J:
+        return 71; // B4
+    case Qt::Key_K:
+        return 72; // C5
+    case Qt::Key_O:
+        return 73; // C#5
+    case Qt::Key_L:
+        return 74; // D5
+    case Qt::Key_P:
+        return 75; // D#5
+    case Qt::Key_Semicolon:
+        return 76; // E5
+    default:
+        return -1;
+    }
+}
+
+/*!
+ * \brief Plays or releases a note mapped from a PC keyboard key event. Returns true if the key was mapped.
+ */
+bool MidiManager::playKeyboardNoteByKey(int key, bool isPress)
+{
+    const auto pitch = keyToPitch(key);
+    if (pitch == -1) {
+        return false;
+    }
+    playKeyboardNote(pitch, isPress ? 100 : 0, isPress);
+    return true;
+}
+
+/*!
  * \brief Configures the dedicated MIDI channel for wrong note feedback with the Harpsichord program.
  */
 void MidiManager::initWrongNoteChannel()
