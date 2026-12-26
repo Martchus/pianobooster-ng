@@ -37,7 +37,6 @@ ApplicationWindow {
                 title: qsTr("&Recent")
                 icon.name: "document-open-recent-symbolic"
                 enabled: Settings.recentFiles.length > 0
-
                 Instantiator {
                     model: Settings.recentFiles
                     delegate: Action {
@@ -45,18 +44,12 @@ ApplicationWindow {
                         text: modelData.replace(/&/g, "&&")
                         onTriggered: Conductor.openFilePath(modelData)
                     }
-                    onObjectAdded: function(index, object) {
-                        recentMenu.insertAction(index, object);
-                    }
-                    onObjectRemoved: function(index, object) {
-                        recentMenu.removeAction(object);
-                    }
+                    onObjectAdded: (index, object) => recentMenu.insertAction(index, object)
+                    onObjectRemoved: (index, object) => recentMenu.removeAction(object)
                 }
-
                 MenuSeparator {
                     visible: Settings.recentFiles.length > 0
                 }
-
                 Action {
                     text: qsTr("&Clear")
                     icon.name: "edit-clear-symbolic"
@@ -72,18 +65,14 @@ ApplicationWindow {
                 text: qsTr("&Keyboard")
                 checkable: true
                 checked: Settings.keyboardVisible
-                onToggled: {
-                    Settings.keyboardVisible = checked;
-                }
+                onToggled: Settings.keyboardVisible = checked
             }
             Action {
                 id: toggleMidiAction
                 text: qsTr("&MIDI")
                 checkable: true
                 checked: Settings.midiToolbarVisible
-                onToggled: {
-                    Settings.midiToolbarVisible = checked;
-                }
+                onToggled: Settings.midiToolbarVisible = checked
             }
         }
         Menu {
@@ -93,9 +82,7 @@ ApplicationWindow {
                 text: qsTr("&Harpsichord Feedback")
                 checkable: true
                 checked: MidiManager.harpsichordFeedbackEnabled
-                onTriggered: {
-                    MidiManager.harpsichordFeedbackEnabled = !MidiManager.harpsichordFeedbackEnabled;
-                }
+                onTriggered: MidiManager.harpsichordFeedbackEnabled = !MidiManager.harpsichordFeedbackEnabled
             }
         }
         Menu {
@@ -123,7 +110,6 @@ ApplicationWindow {
             RowLayout {
                 spacing: 16
                 Layout.alignment: Qt.AlignHCenter
-
                 Image {
                     source: "qrc:/pianobooster/resources/pianobooster.svg"
                     sourceSize.width: 64
@@ -131,7 +117,6 @@ ApplicationWindow {
                     Layout.preferredWidth: 64
                     Layout.preferredHeight: 64
                 }
-
                 ColumnLayout {
                     spacing: 4
                     Label {
@@ -153,7 +138,6 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
             }
-
             Label {
                 text: qsTr("Author: %1").arg(AppInfo.author)
                 Layout.fillWidth: true
@@ -161,10 +145,9 @@ ApplicationWindow {
                 color: "#AAAAAA"
                 font.pixelSize: 12
             }
-
             Label {
                 text: `<a href=\"${AppInfo.url}\">${AppInfo.url}</a>`
-                onLinkActivated: function(link) { Qt.openUrlExternally(link) }
+                onLinkActivated: (link) => Qt.openUrlExternally(link)
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: 12
@@ -217,11 +200,9 @@ ApplicationWindow {
                 columnSpacing: 4
                 rowSpacing: 2
                 rows: 2
-
                 Label {
                     text: qsTr("Playback:")
                 }
-
                 RowLayout {
                     ToolButton {
                         display: AbstractButton.IconOnly
@@ -250,7 +231,6 @@ ApplicationWindow {
                         onClicked: Conductor.stop()
                     }
                 }
-
                 ToolSeparator {
                     Layout.rowSpan: 2
                 }
@@ -262,7 +242,6 @@ ApplicationWindow {
                 columnSpacing: 4
                 rowSpacing: 2
                 rows: 2
-
                 Label {
                     text: qsTr("Mode:")
                 }
@@ -274,7 +253,6 @@ ApplicationWindow {
                         Conductor.playMode = index;
                     }
                 }
-
                 Label {
                     text: qsTr("Instrument:")
                     opacity: instrumentCombo.enabled ? 1.0 : 0.5
@@ -288,7 +266,6 @@ ApplicationWindow {
                         Conductor.currentInstrumentIndex = index;
                     }
                 }
-
                 Label {
                     text: qsTr("Hand:")
                     opacity: handCombo.enabled ? 1.0 : 0.5
@@ -302,7 +279,6 @@ ApplicationWindow {
                         Conductor.practiceHand = index;
                     }
                 }
-
                 ToolSeparator {
                     Layout.rowSpan: 2
                 }
@@ -314,11 +290,9 @@ ApplicationWindow {
                 columnSpacing: 4
                 rowSpacing: 2
                 rows: 2
-
                 Label {
                     text: qsTr("Key: %1%2").arg(Conductor.transposeOffset > 0 ? "+" : "").arg(Conductor.transposeOffset)
                 }
-
                 RowLayout {
                     ToolButton {
                         display: AbstractButton.IconOnly
@@ -348,7 +322,6 @@ ApplicationWindow {
                         onClicked: Conductor.resetTranspose()
                     }
                 }
-
                 ToolSeparator {
                     Layout.rowSpan: 2
                 }
@@ -370,9 +343,7 @@ ApplicationWindow {
                         text: Conductor.viewMode === 1 ? qsTr("Page View") : qsTr("Single Line")
                         ToolTip.visible: hovered
                         ToolTip.text: Conductor.viewMode === 1 ? qsTr("Switch to Page View") : qsTr("Switch to Single Line View")
-                        onClicked: {
-                            Conductor.viewMode = Conductor.viewMode === 1 ? 0 : 1;
-                        }
+                        onClicked: Conductor.viewMode = Conductor.viewMode === 1 ? 0 : 1
                     }
                     ToolButton {
                         display: AbstractButton.IconOnly
@@ -422,9 +393,7 @@ ApplicationWindow {
                     to: 2.0
                     value: Conductor.tempoMultiplier
                     stepSize: 0.05
-                    onMoved: {
-                        Conductor.tempoMultiplier = value;
-                    }
+                    onMoved: Conductor.tempoMultiplier = value
                 }
             }
         }
@@ -452,9 +421,7 @@ ApplicationWindow {
                         currentIndex: MidiManager.currentDevice.length > 0
                                       ? model.indexOf(MidiManager.currentDevice)
                                       : 0
-                        onActivated: function(index) {
-                            MidiManager.connectDeviceByIndex(index);
-                        }
+                        onActivated: (index) => MidiManager.connectDeviceByIndex(index)
                     }
                     ToolSeparator {}
                 }
@@ -470,9 +437,7 @@ ApplicationWindow {
                         currentIndex: MidiManager.currentOutputDevice.length > 0
                                       ? model.indexOf(MidiManager.currentOutputDevice)
                                       : 0
-                        onActivated: function(index) {
-                            MidiManager.connectOutputDeviceByIndex(index);
-                        }
+                        onActivated: (index) => MidiManager.connectOutputDeviceByIndex(index)
                     }
                     ToolSeparator {}
                 }
@@ -488,9 +453,7 @@ ApplicationWindow {
                         to: 2.0
                         stepSize: 0.05
                         value: MidiManager.outputVelocityGain
-                        onMoved: {
-                            MidiManager.outputVelocityGain = value;
-                        }
+                        onMoved: MidiManager.outputVelocityGain = value
                     }
                 }
             }
@@ -671,11 +634,7 @@ ApplicationWindow {
                 size: notationView.verticalScrollbarSize
                 position: notationView.startVerticalScrollPosition
                 visible: size < 1.0
-                onPositionChanged: {
-                    if (pressed) {
-                        notationView.scrollVertical(position);
-                    }
-                }
+                onPositionChanged: pressed && notationView.scrollVertical(position)
             }
 
             ScrollBar {
@@ -873,12 +832,8 @@ ApplicationWindow {
                     MouseArea {
                         id: whiteMouseArea
                         anchors.fill: parent
-                        onPressed: {
-                            MidiManager.playKeyboardNote(whiteKey.pitch, 100, true);
-                        }
-                        onReleased: {
-                            MidiManager.playKeyboardNote(whiteKey.pitch, 0, false);
-                        }
+                        onPressed: MidiManager.playKeyboardNote(whiteKey.pitch, 100, true)
+                        onReleased: MidiManager.playKeyboardNote(whiteKey.pitch, 0, false)
                     }
 
                     Label {
@@ -921,12 +876,8 @@ ApplicationWindow {
                     MouseArea {
                         id: blackMouseArea
                         anchors.fill: parent
-                        onPressed: {
-                            MidiManager.playKeyboardNote(blackKey.pitch, 100, true);
-                        }
-                        onReleased: {
-                            MidiManager.playKeyboardNote(blackKey.pitch, 0, false);
-                        }
+                        onPressed: MidiManager.playKeyboardNote(blackKey.pitch, 100, true)
+                        onReleased: MidiManager.playKeyboardNote(blackKey.pitch, 0, false)
                     }
                 }
             }
