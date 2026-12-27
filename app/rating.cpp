@@ -14,6 +14,8 @@ struct AccuracyItem {
     QColor color;
 };
 
+// clang-format off
+
 constexpr auto accuracyTable = std::array<AccuracyItem, 5>{{
     {1.00f, 0.01f, -0.08f, QColor(128, 128, 255)},
     {0.75f, 0.01f, -0.07f, QColor(178, 76, 255)},
@@ -21,6 +23,8 @@ constexpr auto accuracyTable = std::array<AccuracyItem, 5>{{
     {0.25f, 0.01f, -0.03f, QColor(255, 76, 255)},
     {0.00f, 0.015f, -0.02f, QColor(255, 102, 51)}
 }};
+
+// clang-format on
 
 } // namespace
 

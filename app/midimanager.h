@@ -7,9 +7,9 @@
 
 #include "async/asyncable.h"
 #include "global/modularity/ioc.h"
+#include "midi/imidiconfiguration.h"
 #include "midi/imidiinport.h"
 #include "midi/imidioutport.h"
-#include "midi/imidiconfiguration.h"
 
 QT_FORWARD_DECLARE_CLASS(QQmlEngine)
 QT_FORWARD_DECLARE_CLASS(QJSEngine)
@@ -30,7 +30,8 @@ class MidiManager : public QObject, public muse::async::Asyncable, public muse::
     Q_PROPERTY(QString currentOutputDevice READ currentOutputDevice WRITE setCurrentOutputDevice NOTIFY currentOutputDeviceChanged)
     Q_PROPERTY(bool isOutputConnected READ isOutputConnected NOTIFY outputConnectionChanged)
     Q_PROPERTY(qreal outputVelocityGain READ outputVelocityGain WRITE setOutputVelocityGain NOTIFY outputVelocityGainChanged)
-    Q_PROPERTY(bool harpsichordFeedbackEnabled READ isHarpsichordFeedbackEnabled WRITE setHarpsichordFeedbackEnabled NOTIFY harpsichordFeedbackEnabledChanged)
+    Q_PROPERTY(bool harpsichordFeedbackEnabled READ isHarpsichordFeedbackEnabled WRITE setHarpsichordFeedbackEnabled NOTIFY
+            harpsichordFeedbackEnabledChanged)
 
 public:
     explicit MidiManager(const muse::modularity::ContextPtr &iocCtx, QObject *parent = nullptr);

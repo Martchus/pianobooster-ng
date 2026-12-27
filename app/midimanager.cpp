@@ -6,9 +6,9 @@
 
 #include "global/modularity/ioc.h"
 #include "midi/midievent.h"
-#include "project/iprojectsession.h"
 #include "notation/inotation.h"
 #include "notation/inotationmidiinput.h"
+#include "project/iprojectsession.h"
 
 #include <QDebug>
 
@@ -17,7 +17,7 @@ namespace PianoBooster {
 namespace {
 constexpr auto wrongNoteChannel = uint8_t(15);
 constexpr auto harpsichordProgram = uint8_t(6);
-}
+} // namespace
 
 MidiManager::MidiManager(const muse::modularity::ContextPtr &iocCtx, QObject *parent)
     : QObject(parent)
@@ -46,13 +46,10 @@ void MidiManager::init()
     if (!m_midiInPort) {
         qWarning() << "IMidiInPort service could not be resolved from global IoC.";
     } else {
-        m_midiInPort->availableDevicesChanged().onNotify(this, [this]() {
-            refreshDevices();
-        });
+        m_midiInPort->availableDevicesChanged().onNotify(this, [this]() { refreshDevices(); });
 
-        m_midiInPort->eventReceived().onReceive(this, [this](muse::midi::tick_t tick, const muse::midi::Event &event) {
-            handleMidiEvent(tick, event);
-        });
+        m_midiInPort->eventReceived().onReceive(
+            this, [this](muse::midi::tick_t tick, const muse::midi::Event &event) { handleMidiEvent(tick, event); });
 
         refreshDevices();
 
@@ -67,17 +64,11 @@ void MidiManager::init()
     if (!m_midiOutPort || !m_midiConfiguration) {
         qWarning() << "MIDI output services could not be resolved from global IoC.";
     } else {
-        m_midiOutPort->availableDevicesChanged().onNotify(this, [this]() {
-            refreshOutputDevices();
-        });
+        m_midiOutPort->availableDevicesChanged().onNotify(this, [this]() { refreshOutputDevices(); });
 
-        m_midiOutPort->deviceChanged().onNotify(this, [this]() {
-            updateCurrentOutputDevice();
-        });
+        m_midiOutPort->deviceChanged().onNotify(this, [this]() { updateCurrentOutputDevice(); });
 
-        m_midiConfiguration->midiOutputVelocityGainChanged().onReceive(this, [this](double) {
-            Q_EMIT outputVelocityGainChanged();
-        });
+        m_midiConfiguration->midiOutputVelocityGainChanged().onReceive(this, [this](double) { Q_EMIT outputVelocityGainChanged(); });
 
         refreshOutputDevices();
         Q_EMIT outputVelocityGainChanged();
@@ -293,7 +284,8 @@ void MidiManager::refreshOutputDevices()
         connectNoOutputDevice();
     } else if (isNoDevice && !m_preferredOutputDeviceName.isEmpty() && m_preferredOutputDeviceName != noneName) {
         for (auto i = std::size_t(0); i < m_outputDevices.size(); ++i) {
-            if (QString::fromStdString(m_outputDevices[i].name) == m_preferredOutputDeviceName && m_outputDevices[i].id != muse::midi::NONE_DEVICE_ID) {
+            if (QString::fromStdString(m_outputDevices[i].name) == m_preferredOutputDeviceName
+                && m_outputDevices[i].id != muse::midi::NONE_DEVICE_ID) {
                 connectOutputDeviceByIndex(static_cast<int>(i));
                 break;
             }
@@ -396,8 +388,8 @@ void MidiManager::playKeyboardNote(int pitch, int velocity, bool isPress)
             outVelocity = std::clamp(static_cast<int>(std::lround(velocity * gain)), 1, 127);
         }
 
-        auto ev = muse::midi::Event(hasVelocity ? muse::midi::Event::Opcode::NoteOn : muse::midi::Event::Opcode::NoteOff,
-                                    muse::midi::Event::MessageType::ChannelVoice10);
+        auto ev = muse::midi::Event(
+            hasVelocity ? muse::midi::Event::Opcode::NoteOn : muse::midi::Event::Opcode::NoteOff, muse::midi::Event::MessageType::ChannelVoice10);
         ev.setChannel(0);
         ev.setNote(static_cast<uint8_t>(pitch));
         ev.setVelocity7(hasVelocity ? static_cast<uint8_t>(outVelocity) : 0);

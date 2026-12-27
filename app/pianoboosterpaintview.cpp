@@ -30,9 +30,7 @@ void PianoBoosterPaintView::setPracticeConductor(Conductor *conductor)
     }
     m_conductor = conductor;
     if (m_conductor) {
-        connect(m_conductor, &Conductor::wrongNotesChanged, this, [this]() {
-            update();
-        });
+        connect(m_conductor, &Conductor::wrongNotesChanged, this, [this]() { update(); });
     }
     Q_EMIT practiceConductorChanged();
     update();

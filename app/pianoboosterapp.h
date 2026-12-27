@@ -5,12 +5,12 @@
 #include "./midimanager.h"
 #include "./settings.h"
 
-#include <memory>
 #include <QString>
+#include <memory>
 
-#include "ui/internal/guiapplication.h"
-#include "global/internal/cmdoptions.h"
 #include "async/asyncable.h"
+#include "global/internal/cmdoptions.h"
+#include "ui/internal/guiapplication.h"
 
 #ifdef GUI_QTWIDGETS
 namespace QtUtilities {

@@ -185,8 +185,7 @@ bool FollowYouTracker::tryMatchTrailingChordNote(int pitch, NoteResult &result)
         return false;
     }
 
-    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now() - m_lastCompletedChordTime);
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_lastCompletedChordTime);
     if (elapsed > defaultChordGracePeriod) {
         m_lastCompletedChordPitches.clear();
         return false;
