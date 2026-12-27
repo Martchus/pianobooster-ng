@@ -75,24 +75,13 @@ class Conductor : public QObject, public muse::async::Asyncable, public muse::Co
     Q_PROPERTY(qreal lastChordLogicalCenterX READ lastChordLogicalCenterX NOTIFY practiceRangeChanged)
 
 public:
-    enum PlayMode {
-        Listen = 0,
-        PlayAlong = 1,
-        FollowYou = 2
-    };
+    enum PlayMode { Listen = 0, PlayAlong = 1, FollowYou = 2 };
     Q_ENUM(PlayMode)
 
-    enum PracticeHand {
-        BothHands = 0,
-        RightHand = 1,
-        LeftHand = 2
-    };
+    enum PracticeHand { BothHands = 0, RightHand = 1, LeftHand = 2 };
     Q_ENUM(PracticeHand)
 
-    enum ViewMode {
-        PageMode = 0,
-        LineMode = 1
-    };
+    enum ViewMode { PageMode = 0, LineMode = 1 };
     Q_ENUM(ViewMode)
 
     explicit Conductor(const muse::modularity::ContextPtr &iocCtx, QObject *parent = nullptr);

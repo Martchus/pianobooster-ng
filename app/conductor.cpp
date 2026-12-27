@@ -71,9 +71,7 @@ PlaybackTiming playbackTimingFor(const mu::notation::INotationPlayback &playback
 
 QString pitchToName(int pitch)
 {
-    static constexpr const char *const noteNames[] = {
-        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"
-    };
+    static constexpr const char *const noteNames[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     if (pitch < 0 || pitch > 127) {
         return QString();
     }
@@ -97,9 +95,7 @@ Conductor::Conductor(const muse::modularity::ContextPtr &iocCtx, QObject *parent
     , m_pendingTempoMultiplier(1.0)
 {
     m_tempoDebounceTimer.setSingleShot(true);
-    connect(&m_tempoDebounceTimer, &QTimer::timeout, this, [this]() {
-        applyTempoMultiplier();
-    });
+    connect(&m_tempoDebounceTimer, &QTimer::timeout, this, [this]() { applyTempoMultiplier(); });
     setupPlaybackListeners();
 }
 
@@ -358,9 +354,7 @@ void Conductor::setViewMode(int mode)
     auto session = ioc()->resolve<mu::project::IProjectSession>("project");
     if (session && session->currentNotation()) {
         auto notation = session->currentNotation();
-        auto targetLayout = m_viewMode == LineMode
-            ? mu::engraving::LayoutMode::LINE
-            : mu::engraving::LayoutMode::PAGE;
+        auto targetLayout = m_viewMode == LineMode ? mu::engraving::LayoutMode::LINE : mu::engraving::LayoutMode::PAGE;
         notation->setViewMode(targetLayout);
         parseScoreChords();
     }
@@ -518,12 +512,8 @@ QRectF Conductor::currentChordLogicalRect() const
     auto noteX = ch->canvasPos().x();
 
     auto *activePart = currentPart();
-    auto topStaffIdx = activePart && !activePart->staves().empty()
-        ? activePart->staves().front()->idx()
-        : mu::engraving::staff_idx_t(0);
-    auto bottomStaffIdx = activePart && !activePart->staves().empty()
-        ? activePart->staves().back()->idx()
-        : mu::engraving::staff_idx_t(0);
+    auto topStaffIdx = activePart && !activePart->staves().empty() ? activePart->staves().front()->idx() : mu::engraving::staff_idx_t(0);
+    auto bottomStaffIdx = activePart && !activePart->staves().empty() ? activePart->staves().back()->idx() : mu::engraving::staff_idx_t(0);
 
     auto topY = system->staffCanvasYpage(topStaffIdx) - 2.0 * spatium;
     auto bottomY = system->staffCanvasYpage(bottomStaffIdx) + 6.0 * spatium;
@@ -619,9 +609,7 @@ bool Conductor::openFilePath(const QString &filePath)
     // Set layout according to current view mode
     if (session->currentNotation()) {
         auto notation = session->currentNotation();
-        auto targetLayout = m_viewMode == LineMode
-            ? mu::engraving::LayoutMode::LINE
-            : mu::engraving::LayoutMode::PAGE;
+        auto targetLayout = m_viewMode == LineMode ? mu::engraving::LayoutMode::LINE : mu::engraving::LayoutMode::PAGE;
         notation->setViewMode(targetLayout);
     }
 
@@ -785,8 +773,8 @@ void Conductor::onNotePlayed(int pitch, int velocity)
     }
 
     if (!m_lastCompletedPlayAlongChordPitches.empty()) {
-        const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now() - m_lastCompletedPlayAlongChordTime);
+        const auto elapsed
+            = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_lastCompletedPlayAlongChordTime);
         if (elapsed <= std::chrono::milliseconds(100)) {
             auto it = std::find(m_lastCompletedPlayAlongChordPitches.begin(), m_lastCompletedPlayAlongChordPitches.end(), pitch);
             if (it != m_lastCompletedPlayAlongChordPitches.end()) {
@@ -939,9 +927,8 @@ void Conductor::handleFollowYouNotePlayed(int pitch, int velocity)
  */
 void Conductor::onNoteReleased(int pitch)
 {
-    auto it = std::remove_if(m_wrongNoteIndicators.begin(), m_wrongNoteIndicators.end(), [pitch](const WrongNoteIndicator &ind) {
-        return ind.pitch == pitch;
-    });
+    auto it = std::remove_if(
+        m_wrongNoteIndicators.begin(), m_wrongNoteIndicators.end(), [pitch](const WrongNoteIndicator &ind) { return ind.pitch == pitch; });
     if (it != m_wrongNoteIndicators.end()) {
         m_wrongNoteIndicators.erase(it, m_wrongNoteIndicators.end());
         Q_EMIT wrongNotesChanged();
@@ -1092,9 +1079,8 @@ void Conductor::recordWrongNote(int pitch, std::size_t chordIdx)
     indicator.canvasX2 = canvasX + 2.0 * spatium;
     indicator.canvasY = canvasY;
 
-    auto it = std::find_if(m_wrongNoteIndicators.begin(), m_wrongNoteIndicators.end(), [pitch](const WrongNoteIndicator &ind) {
-        return ind.pitch == pitch;
-    });
+    auto it = std::find_if(
+        m_wrongNoteIndicators.begin(), m_wrongNoteIndicators.end(), [pitch](const WrongNoteIndicator &ind) { return ind.pitch == pitch; });
     if (it != m_wrongNoteIndicators.end()) {
         *it = indicator;
     } else {
@@ -1110,9 +1096,8 @@ void Conductor::seekToLogicalX(qreal x)
         return;
     }
 
-    auto it = std::lower_bound(m_practiceChords.begin(), m_practiceChords.end(), x, [](const PracticeChord &c, double val) {
-        return c.canvasX < val;
-    });
+    auto it
+        = std::lower_bound(m_practiceChords.begin(), m_practiceChords.end(), x, [](const PracticeChord &c, double val) { return c.canvasX < val; });
 
     auto targetIndex = std::size_t(0);
     if (it == m_practiceChords.end()) {
@@ -1158,13 +1143,10 @@ void Conductor::setupPlaybackListeners()
         return;
     }
 
-    playback->isPlayingChanged().onReceive(this, [this](bool) {
-        Q_EMIT playingChanged();
-    }, muse::async::Asyncable::Mode::SetReplace);
+    playback->isPlayingChanged().onReceive(this, [this](bool) { Q_EMIT playingChanged(); }, muse::async::Asyncable::Mode::SetReplace);
 
-    playback->playbackPositionChanged().onReceive(this, [this](muse::secs_t secs) {
-        onPlaybackPositionChanged(secs);
-    }, muse::async::Asyncable::Mode::SetReplace);
+    playback->playbackPositionChanged().onReceive(
+        this, [this](muse::secs_t secs) { onPlaybackPositionChanged(secs); }, muse::async::Asyncable::Mode::SetReplace);
 }
 
 void Conductor::onPlaybackPositionChanged(muse::secs_t secs)
@@ -1201,9 +1183,8 @@ void Conductor::onPlaybackPositionChanged(muse::secs_t secs)
         return;
     }
 
-    auto it = std::lower_bound(m_practiceChords.begin(), m_practiceChords.end(), static_cast<int>(tick), [](const PracticeChord &c, int t) {
-        return c.tick < t;
-    });
+    auto it = std::lower_bound(
+        m_practiceChords.begin(), m_practiceChords.end(), static_cast<int>(tick), [](const PracticeChord &c, int t) { return c.tick < t; });
 
     auto targetIndex = std::size_t(0);
     if (it == m_practiceChords.end()) {
@@ -1462,9 +1443,8 @@ void Conductor::highlightCurrentNotes(bool active)
     }
 
     const auto &chord = m_practiceChords[activeIdx];
-    auto color = active
-        ? muse::draw::Color(30, 120, 240) // Blue active indicator
-        : muse::draw::Color(0, 0, 0);
+    auto color = active ? muse::draw::Color(30, 120, 240) // Blue active indicator
+                        : muse::draw::Color(0, 0, 0);
 
     const auto isSingleStaff = (selectedInstrumentStaffCount() <= 1);
     for (auto i = std::size_t(0); i < chord.notePtrs.size(); ++i) {

@@ -46,7 +46,7 @@ CPP_UTILITIES_MAIN_EXPORT int main(int argc, char *argv[])
     fileArg.setRequiredValueCount(1);
     fileArg.setFlags(CppUtilities::Argument::Flags::Combinable);
 
-    parser.setMainArguments({&quickGuiArg});
+    parser.setMainArguments({ &quickGuiArg });
     parser.addMainArgument(&parser.helpArg());
     parser.addMainArgument(&fileArg);
     parser.parseArgs(argc, argv);

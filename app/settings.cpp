@@ -221,7 +221,8 @@ void Settings::restore()
             m_midiManager->setOutputVelocityGain(settings.value(QStringLiteral("outputVelocityGain"), m_midiManager->outputVelocityGain()).toReal());
         }
         if (settings.contains(QStringLiteral("harpsichordFeedback"))) {
-            m_midiManager->setHarpsichordFeedbackEnabled(settings.value(QStringLiteral("harpsichordFeedback"), m_midiManager->isHarpsichordFeedbackEnabled()).toBool());
+            m_midiManager->setHarpsichordFeedbackEnabled(
+                settings.value(QStringLiteral("harpsichordFeedback"), m_midiManager->isHarpsichordFeedbackEnabled()).toBool());
         }
         settings.endGroup();
     }
