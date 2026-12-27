@@ -378,6 +378,8 @@ QString MidiManager::outputDeviceName(const muse::midi::MidiDeviceID &deviceId) 
  */
 void MidiManager::playKeyboardNote(int pitch, int velocity, bool isPress)
 {
+    Q_EMIT activityOccurred();
+
     const auto hasVelocity = isPress && velocity > 0;
 
     // Send MIDI event to connected MIDI output device if active
@@ -573,6 +575,8 @@ void MidiManager::stopAllWrongNotes()
 void MidiManager::handleMidiEvent(muse::midi::tick_t tick, const muse::midi::Event &event)
 {
     Q_UNUSED(tick)
+
+    Q_EMIT activityOccurred();
 
     auto opcode = event.opcode();
     if (opcode == muse::midi::Event::Opcode::NoteOn) {

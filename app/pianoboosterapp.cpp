@@ -1,4 +1,5 @@
 #include "pianoboosterapp.h"
+#include "activitynotifier.h"
 #include "appinfo.h"
 #include "helpers.h"
 
@@ -112,6 +113,7 @@ bool PianoBoosterApp::loadMainWindow(const muse::modularity::ContextPtr &ctxId)
 {
     m_conductor = std::make_unique<Conductor>(ctxId);
     m_midiManager = std::make_unique<MidiManager>(ctxId);
+    m_activityNotifier = std::make_unique<ActivityNotifier>();
 #ifdef GUI_QTWIDGETS
     m_settings = std::make_unique<Settings>(m_conductor.get(), m_midiManager.get(), std::move(m_qtSettings));
 #else
@@ -195,6 +197,9 @@ void PianoBoosterApp::doStartupScenario(const muse::modularity::ContextPtr &ctxI
         QObject::connect(m_conductor.get(), &Conductor::wrongNotePlayed, m_midiManager.get(), &MidiManager::onWrongNotePlayed);
         QObject::connect(m_conductor.get(), &Conductor::wrongNoteReleased, m_midiManager.get(), &MidiManager::onWrongNoteReleased);
         QObject::connect(m_conductor.get(), &Conductor::allWrongNotesStopped, m_midiManager.get(), &MidiManager::stopAllWrongNotes);
+        if (m_activityNotifier) {
+            QObject::connect(m_midiManager.get(), &MidiManager::activityOccurred, m_activityNotifier.get(), &ActivityNotifier::notifyActivity);
+        }
     }
 
     if (m_settings) {

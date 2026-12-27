@@ -84,6 +84,7 @@ Q_SIGNALS:
     void harpsichordFeedbackEnabledChanged();
     void notePlayed(int pitch, int velocity);
     void noteReleased(int pitch);
+    void activityOccurred();
 
 private:
     void handleMidiEvent(muse::midi::tick_t tick, const muse::midi::Event &event);

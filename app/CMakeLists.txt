@@ -18,7 +18,8 @@ set(HEADER_FILES
     rating.h
     alsaworkaround.h
     pianoboosterpaintview.h
-    settings.h)
+    settings.h
+    activitynotifier.h)
 set(SRC_FILES
     main.cpp
     pianoboosterapp.cpp
@@ -29,7 +30,8 @@ set(SRC_FILES
     rating.cpp
     alsaworkaround.cpp
     pianoboosterpaintview.cpp
-    settings.cpp)
+    settings.cpp
+    activitynotifier.cpp)
 
 set(QML_MAIN_FILES
     quick/qml/AboutDialog.qml
@@ -72,6 +74,15 @@ set(QT_UTILITIES_REQUIRED_VERSION 6.23.0)
 find_package(${PACKAGE_NAMESPACE_PREFIX}qtutilities${CONFIGURATION_PACKAGE_SUFFIX_QTUTILITIES}
              ${QT_UTILITIES_REQUIRED_VERSION} REQUIRED)
 use_qt_utilities()
+
+# configure activity notifier
+option(ENABLE_ACTIVITY_NOTIFIER "Notify OS about user activity to prevent screen dimming/idle timeout on MIDI input" ON)
+if (ENABLE_ACTIVITY_NOTIFIER AND UNIX AND NOT APPLE AND NOT ANDROID)
+    find_package(${QT_PACKAGE_PREFIX}DBus QUIET)
+    if (TARGET ${QT_PACKAGE_PREFIX}::DBus)
+        list(APPEND ADDITIONAL_QT_MODULES DBus)
+    endif ()
+endif ()
 
 # include further modules to apply configuration
 include(BasicConfig)
@@ -186,6 +197,39 @@ if (UNIX AND NOT APPLE)
     if (TARGET ALSA::ALSA)
         target_link_libraries(${META_TARGET_NAME} PRIVATE ALSA::ALSA)
     endif ()
+endif ()
+
+if (ENABLE_ACTIVITY_NOTIFIER)
+    if (WIN32)
+        target_compile_definitions(${META_TARGET_NAME} PRIVATE ACTIVITY_NOTIFIER_WINDOWS)
+        message(STATUS "Activity notifier backend: Windows")
+    elseif (ANDROID)
+        target_compile_definitions(${META_TARGET_NAME} PRIVATE ACTIVITY_NOTIFIER_ANDROID)
+        message(STATUS "Activity notifier backend: Android")
+    elseif (UNIX AND NOT APPLE)
+        set(LINUX_BACKENDS "")
+        if (TARGET ${QT_PACKAGE_PREFIX}::DBus)
+            target_compile_definitions(${META_TARGET_NAME} PRIVATE ACTIVITY_NOTIFIER_DBUS)
+            list(APPEND LINUX_BACKENDS "D-Bus")
+        endif ()
+        find_package(X11 QUIET)
+        if (TARGET X11::X11)
+            target_link_libraries(${META_TARGET_NAME} PRIVATE X11::X11)
+            target_compile_definitions(${META_TARGET_NAME} PRIVATE ACTIVITY_NOTIFIER_X11)
+            list(APPEND LINUX_BACKENDS "X11")
+        endif ()
+        if (LINUX_BACKENDS)
+            list(JOIN LINUX_BACKENDS ", " LINUX_BACKENDS_STR)
+            message(STATUS "Activity notifier backend: ${LINUX_BACKENDS_STR}")
+        else ()
+            message(STATUS "Activity notifier backend: none (fallback dummy)")
+        endif ()
+    else ()
+        message(STATUS "Activity notifier backend: unsupported platform (fallback dummy)")
+    endif ()
+else ()
+    target_compile_definitions(${META_TARGET_NAME} PRIVATE ACTIVITY_NOTIFIER_DISABLED)
+    message(STATUS "Activity notifier: disabled")
 endif ()
 
 if (BUILD_TESTING)

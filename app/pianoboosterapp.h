@@ -20,6 +20,7 @@ class QtSettings;
 
 namespace PianoBooster {
 
+class ActivityNotifier;
 class AppInfo;
 
 /*!
@@ -47,6 +48,7 @@ private:
 
     std::unique_ptr<Conductor> m_conductor;
     std::unique_ptr<MidiManager> m_midiManager;
+    std::unique_ptr<ActivityNotifier> m_activityNotifier;
     std::unique_ptr<AppInfo> m_appInfo;
     std::unique_ptr<Settings> m_settings;
     QString m_initialFilePath;
