@@ -10,6 +10,7 @@ Flow {
     spacing: 4
 
     property ScoreView scoreView
+    signal openFileRequested()
 
     // Playback group
     GridLayout {
@@ -27,7 +28,7 @@ Flow {
                 text: qsTr("Open File")
                 ToolTip.visible: hovered
                 ToolTip.text: text
-                onClicked: Conductor.showOpenFileDialog()
+                onClicked: headerToolBarContent.openFileRequested()
             }
             ToolButton {
                 display: AbstractButton.IconOnly

@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.17.0 FATAL_ERROR)
 # metadata
 set(META_PROJECT_TYPE application)
 set(META_APP_NAME "PianoBooster NG")
-set(META_GUI_OPTIONAL OFF)
+set(META_GUI_OPTIONAL ON)
 set(META_QT_VERSION 6.12.0)
 set(META_HAS_QUICK_GUI ON)
 set(META_HAS_WIDGETS_GUI ON)
@@ -89,9 +89,11 @@ qt_add_qml_module(
     "PianoBooster"
     VERSION
     1.0
-    DEPENDENCIES
+    IMPORTS
     MuseScore.NotationScene
     Muse.UiComponents
+    Muse.Ui
+    QtUtilities
     QML_FILES
     ${QML_MAIN_FILES}
     SOURCES

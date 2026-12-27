@@ -2,6 +2,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
+import QtUtilities
 
 import Muse.Ui
 import PianoBooster
@@ -29,7 +31,7 @@ ApplicationWindow {
                 text: qsTr("&Open...")
                 icon.name: "document-open-symbolic"
                 shortcut: StandardKey.Open
-                onTriggered: Conductor.showOpenFileDialog()
+                onTriggered: openFileDialog.open()
             }
             Menu {
                 id: recentMenu
@@ -94,6 +96,19 @@ ApplicationWindow {
         }
     }
 
+    FileDialog {
+        id: openFileDialog
+        title: qsTr("Select Score or MIDI file")
+        nameFilters: [
+            qsTr("Music files (*.mid *.midi *.mscz *.mscx *.musicxml *.mxl)"),
+            qsTr("MIDI files (*.mid *.midi)"),
+            qsTr("MuseScore files (*.mscz *.mscx)"),
+            qsTr("MusicXML files (*.musicxml *.mxl)"),
+            qsTr("All files (*)")
+        ]
+        onAccepted: Conductor.openFile(openFileDialog.selectedFile)
+    }
+
     AboutDialog {
         id: aboutDialog
         popupType: Popup.Window
@@ -104,6 +119,7 @@ ApplicationWindow {
     header: ToolBar {
         contentItem: HeaderToolBarContent {
             scoreView: mainScoreView
+            onOpenFileRequested: openFileDialog.open()
         }
     }
 

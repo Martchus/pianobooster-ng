@@ -128,7 +128,6 @@ public:
 public Q_SLOTS:
     bool openFile(const QUrl &fileUrl);
     bool openFilePath(const QString &filePath);
-    void showOpenFileDialog();
     void play();
     void pause();
     void stop();

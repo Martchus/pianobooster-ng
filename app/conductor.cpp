@@ -5,32 +5,31 @@
 #include <cmath>
 
 #include <QDebug>
-#include <QFileDialog>
 #include <QFileInfo>
 
+#include "playback/iplaybackcontroller.h"
 #include "project/inotationproject.h"
 #include "project/iprojectcreator.h"
 #include "project/iprojectsession.h"
-#include "playback/iplaybackcontroller.h"
 
+#include "notation/imasternotation.h"
 #include "notation/inotation.h"
 #include "notation/inotationelements.h"
 #include "notation/inotationinteraction.h"
 #include "notation/inotationplayback.h"
-#include "notation/imasternotation.h"
 
-#include "engraving/dom/score.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/segment.h"
 #include "engraving/dom/chord.h"
+#include "engraving/dom/instrument.h"
+#include "engraving/dom/measure.h"
+#include "engraving/dom/mscore.h"
 #include "engraving/dom/note.h"
 #include "engraving/dom/noteval.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/system.h"
 #include "engraving/dom/page.h"
+#include "engraving/dom/part.h"
+#include "engraving/dom/score.h"
+#include "engraving/dom/segment.h"
+#include "engraving/dom/staff.h"
+#include "engraving/dom/system.h"
 #include "engraving/dom/utils.h"
 #include "engraving/style/style.h"
 
@@ -650,20 +649,6 @@ bool Conductor::openFilePath(const QString &filePath)
     const auto canonicalPath = fileInfo.canonicalFilePath();
     Q_EMIT fileOpened(canonicalPath.isEmpty() ? fileInfo.absoluteFilePath() : canonicalPath);
     return true;
-}
-
-void Conductor::showOpenFileDialog()
-{
-    const auto filter = QStringLiteral(
-        "Music files (*.mid *.midi *.mscz *.mscx *.musicxml *.mxl);;"
-        "MIDI files (*.mid *.midi);;"
-        "MuseScore files (*.mscz *.mscx);;"
-        "MusicXML files (*.musicxml *.mxl);;"
-        "All files (*)");
-    const auto filePath = QFileDialog::getOpenFileName(nullptr, QStringLiteral("Select Score or MIDI file"), QString(), filter);
-    if (!filePath.isEmpty()) {
-        openFilePath(filePath);
-    }
 }
 
 void Conductor::play()

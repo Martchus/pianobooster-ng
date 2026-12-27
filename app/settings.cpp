@@ -1,6 +1,6 @@
 #include "settings.h"
-#include "helpers.h"
 #include "conductor.h"
+#include "helpers.h"
 #include "midimanager.h"
 
 #include "resources/config.h"
@@ -11,7 +11,9 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
+#ifdef GUI_QTWIDGETS
 #include <QMessageBox>
+#endif
 #include <QSettings>
 
 namespace PianoBooster {
@@ -301,9 +303,11 @@ void Settings::handleSettingsError(const QSettings &settings)
     Q_EMIT errorMessageChanged();
     if (!m_errorMessage.isEmpty()) {
         Q_EMIT settingsError(m_errorMessage);
+#ifdef GUI_QTWIDGETS
         if (QGuiApplication::allWindows().isEmpty() || QCoreApplication::closingDown()) {
             QMessageBox::critical(nullptr, QCoreApplication::applicationName(), m_errorMessage);
         }
+#endif
     }
 }
 

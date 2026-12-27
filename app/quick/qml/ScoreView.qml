@@ -27,7 +27,7 @@ Item {
     PianoBoosterPaintView {
         id: paintView
         practiceConductor: Conductor
-        anchors.fill: parent
+        anchors.fill: scoreView
         focus: true
 
         Component.onCompleted: {
