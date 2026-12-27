@@ -2,6 +2,10 @@
 #include "appinfo.h"
 #include "helpers.h"
 
+#ifdef GUI_QTWIDGETS
+#include <qtutilities/settingsdialog/qtsettings.h>
+#endif
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -47,10 +51,18 @@
 
 namespace PianoBooster {
 
+#ifdef GUI_QTWIDGETS
+PianoBoosterApp::PianoBoosterApp(const std::shared_ptr<muse::CmdOptions> &options, std::unique_ptr<QtUtilities::QtSettings> qtSettings)
+    : muse::ui::GuiApplication(options)
+    , m_qtSettings(std::move(qtSettings))
+{
+}
+#else
 PianoBoosterApp::PianoBoosterApp(const std::shared_ptr<muse::CmdOptions> &options)
     : muse::ui::GuiApplication(options)
 {
 }
+#endif
 
 PianoBoosterApp::~PianoBoosterApp()
 {
@@ -100,7 +112,11 @@ bool PianoBoosterApp::loadMainWindow(const muse::modularity::ContextPtr &ctxId)
 {
     m_conductor = std::make_unique<Conductor>(ctxId);
     m_midiManager = std::make_unique<MidiManager>(ctxId);
+#ifdef GUI_QTWIDGETS
+    m_settings = std::make_unique<Settings>(m_conductor.get(), m_midiManager.get(), std::move(m_qtSettings));
+#else
     m_settings = std::make_unique<Settings>(m_conductor.get(), m_midiManager.get());
+#endif
 
     auto uiConfig = muse::modularity::globalIoc()->resolve<muse::ui::IUiConfiguration>("ui");
     if (uiConfig) {

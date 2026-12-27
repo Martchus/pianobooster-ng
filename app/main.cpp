@@ -16,6 +16,9 @@
 
 #ifdef GUI_QTWIDGETS
 #include <QApplication>
+#include <QMessageBox>
+#include <QSettings>
+#include <qtutilities/settingsdialog/qtsettings.h>
 using QtApplication = QApplication;
 #else
 #include <QGuiApplication>
@@ -59,10 +62,34 @@ CPP_UTILITIES_MAIN_EXPORT int main(int argc, char *argv[])
     qapp.setWindowIcon(QIcon(QStringLiteral(":/pianobooster/resources/pianobooster.svg")));
     QQuickWindow::setDefaultAlphaBuffer(true);
 
+#ifdef GUI_QTWIDGETS
+    // restore Qt settings
+    auto qtSettings = std::make_unique<QtUtilities::QtSettings>();
+    const auto settings = QtUtilities::getSettings(QStringLiteral(PROJECT_NAME));
+    if (settings) {
+        const auto settingsError = QtUtilities::errorMessageForSettings(*settings);
+        qtSettings->disableNotices();
+        qtSettings->restore(*settings);
+        qtSettings->apply();
+        qtConfigArgs.applySettings(qtSettings->hasCustomFont());
+        LOAD_QT_TRANSLATIONS;
+        if (!settingsError.isEmpty()) {
+            QMessageBox::critical(nullptr, QCoreApplication::applicationName(), settingsError);
+        }
+    }
+#else
+    qtConfigArgs.applySettings();
+    LOAD_QT_TRANSLATIONS;
+#endif
+
     auto cmdOptions = std::make_shared<muse::CmdOptions>();
     cmdOptions->runMode = muse::IApplication::RunMode::GuiApp;
 
+#ifdef GUI_QTWIDGETS
+    auto app = std::make_shared<PianoBooster::PianoBoosterApp>(cmdOptions, std::move(qtSettings));
+#else
     auto app = std::make_shared<PianoBooster::PianoBoosterApp>(cmdOptions);
+#endif
     app->initModules();
 
     if (fileArg.isPresent() && fileArg.firstValue()) {

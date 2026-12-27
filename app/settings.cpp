@@ -4,6 +4,7 @@
 #include "midimanager.h"
 
 #include "resources/config.h"
+#include "resources/qtconfig.h"
 
 #include <qtutilities/resources/resources.h>
 
@@ -13,7 +14,10 @@
 #include <QGuiApplication>
 #ifdef GUI_QTWIDGETS
 #include <QMessageBox>
+#include <qtutilities/settingsdialog/qtsettings.h>
+#include <qtutilities/settingsdialog/settingsdialog.h>
 #endif
+#include <QQmlEngine>
 #include <QSettings>
 
 namespace PianoBooster {
@@ -23,6 +27,20 @@ namespace PianoBooster {
  * \brief Coordinates loading, saving, and persistence of menu, toolbar, practice, and MIDI settings.
  */
 
+#ifdef GUI_QTWIDGETS
+/*!
+ * \brief Constructs a new Settings instance managing the provided \a conductor, \a midiManager, and \a qtSettings.
+ */
+Settings::Settings(Conductor *conductor, MidiManager *midiManager, std::unique_ptr<QtUtilities::QtSettings> qtSettings, QObject *parent)
+    : QObject(parent)
+    , m_conductor(conductor)
+    , m_midiManager(midiManager)
+    , m_qtSettings(std::move(qtSettings))
+{
+    if (auto *const app = QCoreApplication::instance()) {
+        app->installEventFilter(this);
+    }
+#else
 /*!
  * \brief Constructs a new Settings instance managing the provided \a conductor and \a midiManager.
  */
@@ -31,6 +49,7 @@ Settings::Settings(Conductor *conductor, MidiManager *midiManager, QObject *pare
     , m_conductor(conductor)
     , m_midiManager(midiManager)
 {
+#endif
     m_saveTimer.setSingleShot(true);
     connect(&m_saveTimer, &QTimer::timeout, this, &Settings::save);
 
@@ -55,6 +74,9 @@ Settings::Settings(Conductor *conductor, MidiManager *midiManager, QObject *pare
  */
 Settings::~Settings()
 {
+#ifdef GUI_QTWIDGETS
+    m_settingsDlg.reset();
+#endif
     if (m_saveTimer.isActive()) {
         save();
     }
@@ -66,6 +88,14 @@ Settings::~Settings()
 Settings *Settings::create(QQmlEngine *qmlEngine, QJSEngine *engine)
 {
     return dataObjectFromProperty<Settings>(qmlEngine, engine);
+}
+
+/*!
+ * \brief Sets the QML engine for dynamic retranslation.
+ */
+void Settings::setEngine(QQmlEngine *engine)
+{
+    m_engine = engine;
 }
 
 /*!
@@ -127,6 +157,18 @@ bool Settings::hasError() const
 }
 
 /*!
+ * \brief Returns whether UI settings are supported.
+ */
+bool Settings::isUiSettingsSupported() const
+{
+#ifdef GUI_QTWIDGETS
+    return true;
+#else
+    return false;
+#endif
+}
+
+/*!
  * \brief Returns the list of up to 20 recently opened files.
  */
 const QStringList &Settings::recentFiles() const
@@ -166,6 +208,42 @@ void Settings::clearRecentFiles()
     m_recentFiles.clear();
     Q_EMIT recentFilesChanged();
     save();
+}
+
+/*!
+ * \brief Shows the UI settings dialog.
+ */
+void Settings::showUiSettingsDialog()
+{
+#ifdef GUI_QTWIDGETS
+    if (!m_settingsDlg) {
+        m_settingsDlg = std::make_unique<QtUtilities::SettingsDialog>();
+        m_settingsDlg->setAttribute(Qt::WA_QuitOnClose, false);
+        if (m_qtSettings) {
+            m_settingsDlg->setWindowTitle(tr("UI settings"));
+            m_settingsDlg->setSingleCategory(m_qtSettings->category());
+            connect(m_settingsDlg.get(), &QtUtilities::SettingsDialog::applied, this, [this] {
+                m_qtSettings->apply();
+                const auto settings = QtUtilities::getSettings(QStringLiteral(PROJECT_NAME));
+                if (settings) {
+                    m_qtSettings->save(*settings);
+                }
+                if (m_qtSettings->hasLocaleChanged()) {
+                    QtUtilities::TranslationFiles::clearTranslationFiles();
+                    LOAD_QT_TRANSLATIONS;
+                    if (m_engine) {
+                        m_engine->retranslate();
+                    }
+                }
+            });
+        }
+    }
+    if (m_settingsDlg->isHidden()) {
+        m_settingsDlg->showNormal();
+    } else {
+        m_settingsDlg->activateWindow();
+    }
+#endif
 }
 
 /*!
@@ -287,6 +365,12 @@ void Settings::save()
     settings.setValue(QStringLiteral("recentFiles"), m_recentFiles);
     settings.endGroup();
 
+#ifdef GUI_QTWIDGETS
+    if (m_qtSettings) {
+        m_qtSettings->save(settings);
+    }
+#endif
+
     QtUtilities::saveSettingsWithLogging(settings);
     handleSettingsError(settings);
 }
@@ -310,6 +394,21 @@ void Settings::handleSettingsError(const QSettings &settings)
         }
 #endif
     }
+}
+
+/*!
+ * \brief Filters application events to detect palette changes.
+ */
+bool Settings::eventFilter(QObject *watched, QEvent *event)
+{
+#ifdef GUI_QTWIDGETS
+    if (event->type() == QEvent::ApplicationPaletteChange || event->type() == QEvent::PaletteChange) {
+        if (m_qtSettings) {
+            m_qtSettings->reevaluatePaletteAndDefaultIconTheme();
+        }
+    }
+#endif
+    return QObject::eventFilter(watched, event);
 }
 
 } // namespace PianoBooster

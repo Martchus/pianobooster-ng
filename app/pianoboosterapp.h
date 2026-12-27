@@ -12,6 +12,12 @@
 #include "global/internal/cmdoptions.h"
 #include "async/asyncable.h"
 
+#ifdef GUI_QTWIDGETS
+namespace QtUtilities {
+class QtSettings;
+}
+#endif
+
 namespace PianoBooster {
 
 class AppInfo;
@@ -21,7 +27,11 @@ class AppInfo;
  */
 class PianoBoosterApp : public muse::ui::GuiApplication, public muse::async::Asyncable {
 public:
+#ifdef GUI_QTWIDGETS
+    explicit PianoBoosterApp(const std::shared_ptr<muse::CmdOptions> &options, std::unique_ptr<QtUtilities::QtSettings> qtSettings = {});
+#else
     explicit PianoBoosterApp(const std::shared_ptr<muse::CmdOptions> &options);
+#endif
     ~PianoBoosterApp() override;
 
     void initModules();
@@ -40,6 +50,9 @@ private:
     std::unique_ptr<AppInfo> m_appInfo;
     std::unique_ptr<Settings> m_settings;
     QString m_initialFilePath;
+#ifdef GUI_QTWIDGETS
+    std::unique_ptr<QtUtilities::QtSettings> m_qtSettings;
+#endif
 };
 
 } // namespace PianoBooster

@@ -3,9 +3,9 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
-import QtUtilities
 
 import Muse.Ui
+import QtUtilities
 import PianoBooster
 
 ApplicationWindow {
@@ -74,6 +74,14 @@ ApplicationWindow {
                 checkable: true
                 checked: Settings.midiToolbarVisible
                 onToggled: Settings.midiToolbarVisible = checked
+            }
+            MenuSeparator {
+                visible: Settings.uiSettingsSupported
+            }
+            Action {
+                text: qsTr("&UI settings …")
+                enabled: Settings.uiSettingsSupported
+                onTriggered: Settings.showUiSettingsDialog()
             }
         }
         Menu {
