@@ -32,6 +32,19 @@ if (QT_MAJOR_VERSION EQUAL 5)
     option(MUE_COMPILE_QT5_COMPAT "Build with Qt5" ON)
 endif ()
 
+# do not use unity build by default (currently leads to compilation errors)
+option(MUSE_COMPILE_USE_UNITY "Use unity build" OFF)
+
+# prefer using system libraries, avoid caching within the home directory
+set(EXTDEPS_OVERRIDE_ALL "SYSTEM" CACHE STRING "Use system packages for external dependencies")
+set(EXTDEPS_CACHE "${CMAKE_CURRENT_BINARY_DIR}/extdeps-cache" CACHE PATH "Cache for external dependencies")
+
+# set other options in-line with Arch Linux PKGBUILD
+if (LINUX)
+    option(CMAKE_POSITION_INDEPENDENT_CODE "" ON)
+endif ()
+option(MUE_INSTALL_SOUNDFONT "" ON)
+
 # disable features of MuseScore not needed by pianobooster by default
 option(MUSE_MODULE_AUDIO_EXPORT "Build audio export module" OFF)
 option(MUSE_MODULE_CLOUD "Build cloud module" OFF)
