@@ -18,8 +18,7 @@ set(HEADER_FILES
     rating.h
     alsaworkaround.h
     pianoboosterpaintview.h
-    settings.h
-)
+    settings.h)
 set(SRC_FILES
     main.cpp
     pianoboosterapp.cpp
@@ -30,15 +29,19 @@ set(SRC_FILES
     rating.cpp
     alsaworkaround.cpp
     pianoboosterpaintview.cpp
-    settings.cpp
-)
+    settings.cpp)
 
-set(QML_MAIN_FILES quick/qml/MainWindow.qml)
+set(QML_MAIN_FILES
+    quick/qml/AboutDialog.qml
+    quick/qml/CustomDialog.qml
+    quick/qml/HeaderToolBarContent.qml
+    quick/qml/MainWindow.qml
+    quick/qml/MidiToolBarContent.qml
+    quick/qml/PianoKeyboard.qml
+    quick/qml/ScoreView.qml
+    quick/qml/SettingsErrorDialog.qml)
 
-set(QML_MAIN_SOURCE_FILES
-    pianoboosterpaintview.h
-    pianoboosterpaintview.cpp
-)
+set(QML_MAIN_SOURCE_FILES pianoboosterpaintview.h pianoboosterpaintview.cpp)
 
 # declare required icons; used when bundling icon themes
 set(REQUIRED_ICONS
@@ -56,8 +59,7 @@ set(REQUIRED_ICONS
     view-zoom-fit-width-symbolic
     zoom-in-symbolic
     zoom-out-symbolic
-    help-about-symbolic
-)
+    help-about-symbolic)
 
 # find c++utilities
 set(CPP_UTILITIES_REQUIRED_VERSION 5.36.0)
@@ -102,14 +104,13 @@ set(MUSESCORE_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../MuseScore")
 set(MUSESCORE_BIN_DIR "${CMAKE_CURRENT_BINARY_DIR}/../MuseScore")
 set(MUSESCORE_APP_CONFIG_DIR "${MUSESCORE_SRC_DIR}/src/app/configs")
 
-# MuseScore normally embeds these via its AppShell resources. Include them here so the theme palette and other configs are available.
-qt_add_resources(${META_TARGET_NAME} "pianobooster_resources"
-    PREFIX
-    "/pianobooster"
-    FILES
-    "resources/pianobooster.svg")
+# MuseScore normally embeds these via its AppShell resources. Include them here so the theme palette and other configs are
+# available.
+qt_add_resources(${META_TARGET_NAME} "pianobooster_resources" PREFIX "/pianobooster" FILES "resources/pianobooster.svg")
 
-qt_add_resources(${META_TARGET_NAME} "pianobooster_app_configs"
+qt_add_resources(
+    ${META_TARGET_NAME}
+    "pianobooster_app_configs"
     PREFIX
     "/configs"
     BASE
@@ -136,52 +137,47 @@ qt_add_resources(${META_TARGET_NAME} "pianobooster_app_configs"
 target_compile_definitions(${META_TARGET_NAME} PRIVATE PIANOBOOSTER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
 
 target_include_directories(
-    ${META_TARGET_NAME}
-    SYSTEM
-    PRIVATE
-    ${MUSESCORE_SRC_DIR}
-    ${MUSESCORE_SRC_DIR}/src
-    ${MUSESCORE_SRC_DIR}/muse
-    ${MUSESCORE_SRC_DIR}/muse/framework
-    ${MUSESCORE_SRC_DIR}/muse/framework/global
-    ${MUSESCORE_BIN_DIR}
-    ${MUSESCORE_BIN_DIR}/src
-    ${MUSESCORE_BIN_DIR}/muse/framework
-)
+    ${META_TARGET_NAME} SYSTEM
+    PRIVATE ${MUSESCORE_SRC_DIR}
+            ${MUSESCORE_SRC_DIR}/src
+            ${MUSESCORE_SRC_DIR}/muse
+            ${MUSESCORE_SRC_DIR}/muse/framework
+            ${MUSESCORE_SRC_DIR}/muse/framework/global
+            ${MUSESCORE_BIN_DIR}
+            ${MUSESCORE_BIN_DIR}/src
+            ${MUSESCORE_BIN_DIR}/muse/framework)
 
 target_link_libraries(
     ${META_TARGET_NAME}
-    PRIVATE
-    muse::global
-    muse::draw
-    muse::actions
-    muse::rcommand
-    muse::rcontrol
-    muse::audio
-    muse::midi
-    muse::midiremote
-    muse::mpe
-    muse::shortcuts
-    muse::ui
-    muse::ui_qml
-    muse::uicomponents
-    muse::uicomponents_qml
-    muse::interactive
-    muse::languages
-    muse::multiwindows
-    muse::network
-    muse::cloud
-    braille
-    braille_qml
-    engraving
-    notation
-    notationscene
-    notationscene_qml
-    playback
-    project
-    iex_midi
-    iex_musicxml
-)
+    PRIVATE muse::global
+            muse::draw
+            muse::actions
+            muse::rcommand
+            muse::rcontrol
+            muse::audio
+            muse::midi
+            muse::midiremote
+            muse::mpe
+            muse::shortcuts
+            muse::ui
+            muse::ui_qml
+            muse::uicomponents
+            muse::uicomponents_qml
+            muse::interactive
+            muse::languages
+            muse::multiwindows
+            muse::network
+            muse::cloud
+            braille
+            braille_qml
+            engraving
+            notation
+            notationscene
+            notationscene_qml
+            playback
+            project
+            iex_midi
+            iex_musicxml)
 
 if (UNIX AND NOT APPLE)
     find_package(ALSA QUIET)
@@ -200,5 +196,3 @@ if (BUILD_TESTING)
     target_link_libraries(followyoutrackertests PRIVATE Qt6::Core ${TEST_LIBS} Qt6::Gui)
     add_test(NAME followyoutrackertests COMMAND followyoutrackertests)
 endif ()
-
-
