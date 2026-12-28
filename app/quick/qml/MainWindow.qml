@@ -75,13 +75,6 @@ ApplicationWindow {
                 checked: Settings.keyboardVisible
                 onToggled: Settings.keyboardVisible = checked
             }
-            Action {
-                id: toggleMidiAction
-                text: qsTr("&MIDI")
-                checkable: true
-                checked: Settings.midiToolbarVisible
-                onToggled: Settings.midiToolbarVisible = checked
-            }
             MenuSeparator {
                 visible: Settings.uiSettingsSupported
             }
@@ -89,6 +82,76 @@ ApplicationWindow {
                 text: qsTr("&UI settings …")
                 enabled: Settings.uiSettingsSupported
                 onTriggered: Settings.showUiSettingsDialog()
+            }
+        }
+        CustomMenu {
+            title: qsTr("&MIDI")
+            CustomMenu {
+                id: midiInMenu
+                title: qsTr("&Input Device")
+                Instantiator {
+                    model: MidiManager.availableDevices
+                    delegate: Action {
+                        required property string modelData
+                        required property int index
+                        text: modelData.replace(/&/g, "&&")
+                        checkable: true
+                        checked: MidiManager.currentDevice === modelData
+                        onTriggered: MidiManager.connectDeviceByIndex(index)
+                    }
+                    onObjectAdded: (index, object) => midiInMenu.insertAction(index, object)
+                    onObjectRemoved: (index, object) => midiInMenu.removeAction(object)
+                }
+            }
+            CustomMenu {
+                id: midiOutMenu
+                title: qsTr("&Output Device")
+                Instantiator {
+                    model: MidiManager.availableOutputDevices
+                    delegate: Action {
+                        required property string modelData
+                        required property int index
+                        text: modelData.replace(/&/g, "&&")
+                        checkable: true
+                        checked: MidiManager.currentOutputDevice === modelData
+                        onTriggered: MidiManager.connectOutputDeviceByIndex(index)
+                    }
+                    onObjectAdded: (index, object) => midiOutMenu.insertAction(index, object)
+                    onObjectRemoved: (index, object) => midiOutMenu.removeAction(object)
+                }
+            }
+            Action {
+                text: qsTr("&Refresh Devices")
+                icon.name: "view-refresh-symbolic"
+                onTriggered: {
+                    MidiManager.refreshDevices()
+                    MidiManager.refreshOutputDevices()
+                }
+            }
+            MenuSeparator {}
+            Item {
+                implicitWidth: Math.max(gainLayout.implicitWidth + 24, 220)
+                implicitHeight: gainLayout.implicitHeight + 8
+                ColumnLayout {
+                    id: gainLayout
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    anchors.topMargin: 4
+                    anchors.bottomMargin: 4
+                    spacing: 2
+                    Label {
+                        text: qsTr("MIDI Gain: %1%").arg(Math.round(MidiManager.outputVelocityGain * 100))
+                    }
+                    Slider {
+                        Layout.fillWidth: true
+                        from: 0.5
+                        to: 2.0
+                        stepSize: 0.05
+                        value: MidiManager.outputVelocityGain
+                        onMoved: MidiManager.outputVelocityGain = value
+                    }
+                }
             }
         }
         CustomMenu {
@@ -167,14 +230,6 @@ ApplicationWindow {
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
-
-        ToolBar {
-            Material.background: Material.primary
-            Layout.fillWidth: true
-            visible: toggleMidiAction.checked
-
-            contentItem: MidiToolBarContent {}
-        }
 
         ScoreView {
             id: mainScoreView

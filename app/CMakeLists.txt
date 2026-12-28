@@ -54,7 +54,7 @@ set(QML_MAIN_FILES
     quick/qml/PianoKeyboard.qml
     quick/qml/ScoreView.qml
     quick/qml/SettingsErrorDialog.qml)
-set(QML_MAIN_FILES_DESKTOP quick/qml/HeaderToolBarContent.qml quick/qml/MainWindow.qml quick/qml/MidiToolBarContent.qml)
+set(QML_MAIN_FILES_DESKTOP quick/qml/HeaderToolBarContent.qml quick/qml/MainWindow.qml)
 set(QML_MAIN_FILES_APP quick/qml/AppDrawer.qml quick/qml/AppToolBar.qml quick/qml/AppWindow.qml quick/qml/MidiConfigPage.qml
                        quick/qml/ScorePage.qml)
 list(APPEND EXCLUDED_FILES ${QML_MAIN_FILES} ${QML_MAIN_FILES_DESKTOP} ${QML_MAIN_FILES_APP} ${QML_MAIN_SOURCE_FILES})
