@@ -8,6 +8,12 @@ set(META_QT_VERSION 6.12.0)
 set(META_HAS_QUICK_GUI ON)
 set(META_HAS_WIDGETS_GUI ON)
 
+# configure modes of the Qt Quick GUI
+set(META_QUICK_GUI_MODES "desktop" "app")
+if (ANDROID)
+    set(DEFAULT_QUICK_GUI_MODES "app")
+endif ()
+
 set(HEADER_FILES
     pianoboosterapp.h
     appinfo.h
@@ -33,15 +39,12 @@ set(SRC_FILES
     settings.cpp
     activitynotifier.cpp)
 
-set(QML_MAIN_FILES
-    quick/qml/AboutDialog.qml
-    quick/qml/CustomDialog.qml
-    quick/qml/HeaderToolBarContent.qml
-    quick/qml/MainWindow.qml
-    quick/qml/MidiToolBarContent.qml
-    quick/qml/PianoKeyboard.qml
-    quick/qml/ScoreView.qml
-    quick/qml/SettingsErrorDialog.qml)
+set(QML_MAIN_FILES quick/qml/AboutDialog.qml quick/qml/CustomDialog.qml quick/qml/PianoKeyboard.qml quick/qml/ScoreView.qml
+                   quick/qml/SettingsErrorDialog.qml)
+set(QML_MAIN_FILES_DESKTOP quick/qml/HeaderToolBarContent.qml quick/qml/MainWindow.qml quick/qml/MidiToolBarContent.qml)
+set(QML_MAIN_FILES_APP quick/qml/AppDrawer.qml quick/qml/AppToolBar.qml quick/qml/AppWindow.qml quick/qml/MidiConfigPage.qml
+                       quick/qml/ScorePage.qml)
+list(APPEND EXCLUDED_FILES ${QML_MAIN_FILES} ${QML_MAIN_FILES_DESKTOP} ${QML_MAIN_FILES_APP} ${QML_MAIN_SOURCE_FILES})
 
 set(QML_MAIN_SOURCE_FILES pianoboosterpaintview.h pianoboosterpaintview.cpp)
 
@@ -61,7 +64,12 @@ set(REQUIRED_ICONS
     view-zoom-fit-width-symbolic
     zoom-in-symbolic
     zoom-out-symbolic
-    help-about-symbolic)
+    help-about-symbolic
+    open-menu-symbolic
+    go-previous-symbolic
+    view-more-symbolic
+    view-refresh-symbolic
+    preferences-system-symbolic)
 
 # find c++utilities
 set(CPP_UTILITIES_REQUIRED_VERSION 5.36.0)
@@ -77,7 +85,10 @@ use_qt_utilities()
 
 # configure activity notifier
 option(ENABLE_ACTIVITY_NOTIFIER "Notify OS about user activity to prevent screen dimming/idle timeout on MIDI input" ON)
-if (ENABLE_ACTIVITY_NOTIFIER AND UNIX AND NOT APPLE AND NOT ANDROID)
+if (ENABLE_ACTIVITY_NOTIFIER
+    AND UNIX
+    AND NOT APPLE
+    AND NOT ANDROID)
     find_package(${QT_PACKAGE_PREFIX}DBus QUIET)
     if (TARGET ${QT_PACKAGE_PREFIX}::DBus)
         list(APPEND ADDITIONAL_QT_MODULES DBus)
@@ -92,6 +103,13 @@ include(WindowsResources)
 include(AppTarget)
 include(ShellCompletion)
 include(ConfigHeader)
+
+if ("desktop" IN_LIST QUICK_GUI_ENABLED_MODES)
+    list(APPEND QML_MAIN_FILES ${QML_MAIN_FILES_DESKTOP})
+endif ()
+if ("app" IN_LIST QUICK_GUI_ENABLED_MODES)
+    list(APPEND QML_MAIN_FILES ${QML_MAIN_FILES_APP})
+endif ()
 
 qt_policy(SET QTP0004 NEW)
 qt_add_qml_module(

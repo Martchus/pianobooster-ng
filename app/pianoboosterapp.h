@@ -23,6 +23,11 @@ namespace PianoBooster {
 class ActivityNotifier;
 class AppInfo;
 
+enum class QuickGuiMode {
+    Desktop,
+    App,
+};
+
 /*!
  * \brief The PianoBoosterApp class initializes MuseScore subsystems and hosts the main application context.
  */
@@ -37,6 +42,8 @@ public:
 
     void initModules();
     void setInitialFile(const QString &filePath);
+    QuickGuiMode quickGuiMode() const;
+    void setQuickGuiMode(QuickGuiMode mode);
 
 protected:
     QString mainWindowQmlPath(const QString &platform) const override;
@@ -52,6 +59,11 @@ private:
     std::unique_ptr<AppInfo> m_appInfo;
     std::unique_ptr<Settings> m_settings;
     QString m_initialFilePath;
+#if defined(PIANO_BOOSTER_NG_GUI_QTQUICK_MODE_APP) && !defined(PIANO_BOOSTER_NG_GUI_QTQUICK_MODE_DESKTOP)
+    QuickGuiMode m_quickGuiMode = QuickGuiMode::App;
+#else
+    QuickGuiMode m_quickGuiMode = QuickGuiMode::Desktop;
+#endif
 #ifdef GUI_QTWIDGETS
     std::unique_ptr<QtUtilities::QtSettings> m_qtSettings;
 #endif

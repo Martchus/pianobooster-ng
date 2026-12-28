@@ -26,6 +26,7 @@ using QtApplication = QGuiApplication;
 #endif
 
 #include <cstdlib>
+#include <iostream>
 #include <memory>
 
 // import static plugins
@@ -44,6 +45,13 @@ CPP_UTILITIES_MAIN_EXPORT int main(int argc, char *argv[])
     auto qtConfigArgs = QT_CONFIG_ARGUMENTS();
     auto &quickGuiArg = qtConfigArgs.qtQuickGuiArg();
     quickGuiArg.setFlags(CppUtilities::Argument::Flags::Implicit | CppUtilities::Argument::Flags::Combinable, true);
+#ifdef GUI_QTQUICK
+    auto modeArg = CppUtilities::ConfigValueArgument("mode", '\0', "whether to start the mobile-optimized app or the regular desktop UI", { "mode" });
+#ifdef GUI_QTQUICK_MODES
+    modeArg.setPreDefinedCompletionValues(GUI_QTQUICK_MODES);
+#endif
+    quickGuiArg.addSubArgument(&modeArg);
+#endif
 
     auto fileArg = CppUtilities::Argument("file", 'f', "Score or MIDI file to open");
     fileArg.setRequiredValueCount(1);
@@ -56,6 +64,26 @@ CPP_UTILITIES_MAIN_EXPORT int main(int argc, char *argv[])
     if (parser.helpArg().isPresent()) {
         return EXIT_SUCCESS;
     }
+
+#if defined(GUI_QTQUICK) && defined(GUI_QTQUICK_PRIMARY_MODE)
+    const auto mode = std::string_view(modeArg.firstValueOr(GUI_QTQUICK_PRIMARY_MODE));
+    auto quickGuiMode = PianoBooster::QuickGuiMode::Desktop;
+#if defined(PIANO_BOOSTER_NG_GUI_QTQUICK_MODE_APP)
+    if (mode == "app") {
+        quickGuiMode = PianoBooster::QuickGuiMode::App;
+    } else
+#endif
+#if defined(PIANO_BOOSTER_NG_GUI_QTQUICK_MODE_DESKTOP)
+        if (mode == "desktop") {
+        quickGuiMode = PianoBooster::QuickGuiMode::Desktop;
+    } else
+#endif
+    {
+        std::cerr << CppUtilities::EscapeCodes::Phrases::Error << "Unknown or unsupported Qt Quick GUI mode: " << mode
+                  << CppUtilities::EscapeCodes::Phrases::EndFlush;
+        return EXIT_FAILURE;
+    }
+#endif
 
     SET_QT_APPLICATION_INFO;
     auto qapp = QtApplication(argc, const_cast<char **>(argv));
@@ -89,6 +117,9 @@ CPP_UTILITIES_MAIN_EXPORT int main(int argc, char *argv[])
     auto app = std::make_shared<PianoBooster::PianoBoosterApp>(cmdOptions, std::move(qtSettings));
 #else
     auto app = std::make_shared<PianoBooster::PianoBoosterApp>(cmdOptions);
+#endif
+#if defined(GUI_QTQUICK) && defined(GUI_QTQUICK_PRIMARY_MODE)
+    app->setQuickGuiMode(quickGuiMode);
 #endif
     app->initModules();
 

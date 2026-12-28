@@ -103,9 +103,30 @@ void PianoBoosterApp::setInitialFile(const QString &filePath)
     m_initialFilePath = filePath;
 }
 
+/*!
+ * \brief Returns the active Qt Quick GUI mode.
+ */
+QuickGuiMode PianoBoosterApp::quickGuiMode() const
+{
+    return m_quickGuiMode;
+}
+
+/*!
+ * \brief Sets the active Qt Quick GUI mode.
+ */
+void PianoBoosterApp::setQuickGuiMode(QuickGuiMode mode)
+{
+    m_quickGuiMode = mode;
+}
+
 QString PianoBoosterApp::mainWindowQmlPath(const QString &platform) const
 {
     Q_UNUSED(platform)
+#if defined(PIANO_BOOSTER_NG_GUI_QTQUICK_MODE_APP)
+    if (m_quickGuiMode == QuickGuiMode::App) {
+        return QStringLiteral("qrc:/qt/qml/PianoBooster/quick/qml/AppWindow.qml");
+    }
+#endif
     return QStringLiteral("qrc:/qt/qml/PianoBooster/quick/qml/MainWindow.qml");
 }
 
