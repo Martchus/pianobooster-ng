@@ -273,17 +273,6 @@ Drawer {
                 }
             }
 
-            ItemDelegate {
-                Layout.fillWidth: true
-                visible: Settings.uiSettingsSupported
-                icon.name: "preferences-system-symbolic"
-                text: qsTr("UI Settings…")
-                onClicked: {
-                    appDrawer.close()
-                    Settings.showUiSettingsDialog()
-                }
-            }
-
             MenuSeparator {
                 Layout.fillWidth: true
             }
