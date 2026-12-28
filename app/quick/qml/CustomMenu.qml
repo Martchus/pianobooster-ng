@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Material
-import QtQuick.Controls.Material.impl
 
 import PianoBooster
 
@@ -20,20 +19,25 @@ Menu {
         id: menuItem
         autoExclusive: menu.exclusive || (menuItem.action?.ActionGroup?.group?.exclusive ?? false)
         indicator: menuItem.autoExclusive ? radioIndicator : checkIndicator
-        RadioIndicator {
+        RadioButton {
             id: radioIndicator
+            display: AbstractButton.IconOnly
             x: menuItem.text ? (menuItem.mirrored ? menuItem.width - width - menuItem.rightPadding : menuItem.leftPadding) : menuItem.leftPadding + (menuItem.availableWidth - width) / 2
             y: menuItem.topPadding + (menuItem.availableHeight - height) / 2
             visible: menuItem.checkable && menuItem.autoExclusive
-            control: menuItem
+            padding: 0
+            checked: menuItem.checked
+            onClicked: menuItem.click()
         }
-        CheckIndicator {
+        CheckBox {
             id: checkIndicator
+            display: AbstractButton.IconOnly
             x: menuItem.text ? (menuItem.mirrored ? menuItem.width - width - menuItem.rightPadding : menuItem.leftPadding) : menuItem.leftPadding + (menuItem.availableWidth - width) / 2
             y: menuItem.topPadding + (menuItem.availableHeight - height) / 2
             visible: menuItem.checkable && !menuItem.autoExclusive
-            control: menuItem
-            checkState: menuItem.checked ? Qt.Checked : Qt.Unchecked
+            padding: 0
+            checked: menuItem.checked
+            onClicked: menuItem.click()
         }
     }
     Component.onCompleted: {
