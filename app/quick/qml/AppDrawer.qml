@@ -68,7 +68,7 @@ Drawer {
                     id: recentFilesMenu
                     Instantiator {
                         model: Settings.recentFiles
-                        delegate: MenuItem {
+                        delegate: Action {
                             required property string modelData
                             text: modelData.replace(/&/g, "&&")
                             onTriggered: {
@@ -76,13 +76,13 @@ Drawer {
                                 Conductor.openFilePath(modelData)
                             }
                         }
-                        onObjectAdded: (index, object) => recentFilesMenu.insertItem(index, object)
-                        onObjectRemoved: (index, object) => recentFilesMenu.removeItem(object)
+                        onObjectAdded: (index, object) => recentFilesMenu.insertAction(index, object)
+                        onObjectRemoved: (index, object) => recentFilesMenu.removeAction(object)
                     }
                     MenuSeparator {
                         visible: Settings.recentFiles.length > 0
                     }
-                    MenuItem {
+                    Action {
                         text: qsTr("Clear Recent Files")
                         icon.name: "edit-clear-symbolic"
                         enabled: Settings.recentFiles.length > 0

@@ -102,12 +102,17 @@ ToolBar {
                 id: extraActionsMenu
                 Instantiator {
                     model: appToolBar.currentExtraActions
-                    delegate: MenuItem {
+                    delegate: Action {
                         required property Action modelData
-                        action: modelData
+                        text: modelData.text
+                        icon.name: modelData.icon.name
+                        enabled: modelData.enabled
+                        checkable: modelData.checkable
+                        checked: modelData.checked
+                        onTriggered: modelData.trigger()
                     }
-                    onObjectAdded: (index, object) => extraActionsMenu.insertItem(index, object)
-                    onObjectRemoved: (index, object) => extraActionsMenu.removeItem(object)
+                    onObjectAdded: (index, object) => extraActionsMenu.insertAction(index, object)
+                    onObjectRemoved: (index, object) => extraActionsMenu.removeAction(object)
                 }
             }
         }
