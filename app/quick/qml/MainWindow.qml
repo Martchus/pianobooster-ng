@@ -89,11 +89,13 @@ ApplicationWindow {
             CustomMenu {
                 id: midiInMenu
                 title: qsTr("&Input Device")
+                exclusive: true
                 Instantiator {
                     model: MidiManager.availableDevices
                     delegate: Action {
                         required property string modelData
                         required property int index
+                        property bool autoExclusive: true
                         text: modelData.replace(/&/g, "&&")
                         checkable: true
                         checked: MidiManager.currentDevice === modelData
@@ -106,11 +108,13 @@ ApplicationWindow {
             CustomMenu {
                 id: midiOutMenu
                 title: qsTr("&Output Device")
+                exclusive: true
                 Instantiator {
                     model: MidiManager.availableOutputDevices
                     delegate: Action {
                         required property string modelData
                         required property int index
+                        property bool autoExclusive: true
                         text: modelData.replace(/&/g, "&&")
                         checkable: true
                         checked: MidiManager.currentOutputDevice === modelData
@@ -179,6 +183,7 @@ ApplicationWindow {
                 id: setTransposeMenu
                 title: qsTr("&Set Transposition")
                 enabled: Conductor.hasScore
+                exclusive: true
                 Instantiator {
                     model: [
                         { text: "+12 (Octave Up)", value: 12 },
@@ -209,6 +214,7 @@ ApplicationWindow {
                     ]
                     delegate: Action {
                         required property var modelData
+                        property bool autoExclusive: true
                         text: modelData.text
                         checkable: true
                         checked: Conductor.transposeOffset === modelData.value
@@ -221,7 +227,12 @@ ApplicationWindow {
         }
         CustomMenu {
             title: qsTr("&Key Signature")
+            ActionGroup {
+                id: keySigGroup
+                exclusive: true
+            }
             Action {
+                ActionGroup.group: keySigGroup
                 text: qsTr("&Default (from score)")
                 enabled: Conductor.hasScore
                 checkable: true
@@ -230,6 +241,7 @@ ApplicationWindow {
             }
             MenuSeparator {}
             Action {
+                ActionGroup.group: keySigGroup
                 text: qsTr("&C Major / A Minor (0 accidentals)")
                 enabled: Conductor.hasScore
                 checkable: true
@@ -240,6 +252,7 @@ ApplicationWindow {
                 id: sharpsMenu
                 title: qsTr("&Sharps (♯)")
                 enabled: Conductor.hasScore
+                exclusive: true
                 Instantiator {
                     model: [
                         { text: qsTr("G Major / E Minor (1 ♯)"), value: Conductor.G_Major_E_Minor },
@@ -252,6 +265,7 @@ ApplicationWindow {
                     ]
                     delegate: Action {
                         required property var modelData
+                        property bool autoExclusive: true
                         text: modelData.text
                         checkable: true
                         checked: Conductor.keySignatureOverride === modelData.value
@@ -265,6 +279,7 @@ ApplicationWindow {
                 id: flatsMenu
                 title: qsTr("&Flats (♭)")
                 enabled: Conductor.hasScore
+                exclusive: true
                 Instantiator {
                     model: [
                         { text: qsTr("F Major / D Minor (1 ♭)"), value: Conductor.F_Major_D_Minor },
@@ -277,6 +292,7 @@ ApplicationWindow {
                     ]
                     delegate: Action {
                         required property var modelData
+                        property bool autoExclusive: true
                         text: modelData.text
                         checkable: true
                         checked: Conductor.keySignatureOverride === modelData.value
