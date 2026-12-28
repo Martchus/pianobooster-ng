@@ -82,6 +82,10 @@ set(REQUIRED_ICONS
     go-previous-symbolic
     view-more-symbolic
     view-refresh-symbolic
+    music-note-16th-symbolic
+    audio-card-symbolic
+    audio-speakers-symbolic
+    preferences-desktop-symbolic
     preferences-system-symbolic)
 
 # find c++utilities

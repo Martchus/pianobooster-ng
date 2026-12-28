@@ -146,6 +146,7 @@ public:
 public Q_SLOTS:
     bool openFile(const QUrl &fileUrl);
     bool openFilePath(const QString &filePath);
+    bool reloadFile();
     void play();
     void pause();
     void stop();
@@ -231,6 +232,7 @@ private:
     int m_keySignatureOverride = AutoKeySignature;
     int m_appliedKeyOverride = AutoKeySignature;
     int m_appliedTransposeOffset = 0;
+    QString m_filePath;
     QString m_scoreTitle;
     std::vector<PracticeChord> m_practiceChords;
     FollowYouTracker m_followYou;

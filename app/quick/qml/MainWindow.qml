@@ -40,6 +40,12 @@ ApplicationWindow {
                 shortcut: StandardKey.Open
                 onTriggered: openFileDialog.open()
             }
+            Action {
+                text: qsTr("&Reload")
+                icon.name: "view-refresh-symbolic"
+                enabled: Conductor.hasScore
+                onTriggered: Conductor.reloadFile()
+            }
             CustomMenu {
                 id: recentMenu
                 title: qsTr("&Recent")
@@ -80,6 +86,7 @@ ApplicationWindow {
             }
             Action {
                 text: qsTr("&UI settings …")
+                icon.name: "preferences-desktop-symbolic"
                 enabled: Settings.uiSettingsSupported
                 onTriggered: Settings.showUiSettingsDialog()
             }
@@ -89,6 +96,7 @@ ApplicationWindow {
             CustomMenu {
                 id: midiInMenu
                 title: qsTr("&Input Device")
+                icon.name: "audio-card-symbolic"
                 exclusive: true
                 Instantiator {
                     model: MidiManager.availableDevices
@@ -108,6 +116,7 @@ ApplicationWindow {
             CustomMenu {
                 id: midiOutMenu
                 title: qsTr("&Output Device")
+                icon.name: "audio-speakers-symbolic"
                 exclusive: true
                 Instantiator {
                     model: MidiManager.availableOutputDevices
@@ -182,6 +191,7 @@ ApplicationWindow {
             CustomMenu {
                 id: setTransposeMenu
                 title: qsTr("&Set Transposition")
+                icon.name: "music-note-16th-symbolic"
                 enabled: Conductor.hasScore
                 exclusive: true
                 Instantiator {
@@ -370,6 +380,8 @@ ApplicationWindow {
 
     header: ToolBar {
         Material.background: Material.primary
+        leftPadding: 5
+        rightPadding: 5
         contentItem: HeaderToolBarContent {
             scoreView: mainScoreView
             onOpenFileRequested: openFileDialog.open()

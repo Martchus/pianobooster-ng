@@ -659,6 +659,7 @@ bool Conductor::openFilePath(const QString &filePath)
     session->setProject(project);
 
     auto fileInfo = QFileInfo(filePath);
+    m_filePath = filePath;
     m_scoreTitle = fileInfo.fileName();
 
     // Set layout according to current view mode
@@ -696,6 +697,11 @@ bool Conductor::openFilePath(const QString &filePath)
     const auto canonicalPath = fileInfo.canonicalFilePath();
     Q_EMIT fileOpened(canonicalPath.isEmpty() ? fileInfo.absoluteFilePath() : canonicalPath);
     return true;
+}
+
+bool Conductor::reloadFile()
+{
+    return m_filePath.isEmpty() ? false : openFilePath(m_filePath);
 }
 
 void Conductor::play()
