@@ -98,6 +98,7 @@ endif ()
 # include further modules to apply configuration
 include(BasicConfig)
 include(QtGuiConfig)
+qt_utilities_configure_qt_quick_controls("Material" "pianoboosterapp.cpp")
 include(QtConfig)
 include(WindowsResources)
 include(AppTarget)
@@ -111,6 +112,8 @@ if ("app" IN_LIST QUICK_GUI_ENABLED_MODES)
     list(APPEND QML_MAIN_FILES ${QML_MAIN_FILES_APP})
 endif ()
 
+qt_utilities_change_qt_quick_controls_style(QML_MAIN_FILES)
+
 qt_policy(SET QTP0004 NEW)
 qt_add_qml_module(
     ${META_TARGET_NAME}
@@ -120,7 +123,6 @@ qt_add_qml_module(
     1.0
     IMPORTS
     MuseScore.NotationScene
-    Muse.UiComponents
     Muse.Ui
     QtUtilities
     QML_FILES
