@@ -37,9 +37,6 @@ namespace PianoBooster {
 
 namespace {
 
-// Allow input slightly before/after a note without interrupting continuous playback.
-constexpr auto followYouTimingWindowSeconds = 0.2;
-
 FollowYouTracker::Hand followYouHand(Conductor::PracticeHand hand)
 {
     switch (hand) {
@@ -58,12 +55,12 @@ struct PlaybackTiming {
     FollowYouTracker::TimingWindow window;
 };
 
-PlaybackTiming playbackTimingFor(const mu::notation::INotationPlayback &playback, muse::secs_t secs)
+PlaybackTiming playbackTimingFor(const mu::notation::INotationPlayback &playback, muse::secs_t secs, muse::secs_t toleranceSeconds)
 {
     auto result = PlaybackTiming();
     result.tick = static_cast<int>(playback.secToTick(secs));
-    const auto beforeTick = playback.secToTick(std::max<muse::secs_t>(0.0, secs - followYouTimingWindowSeconds));
-    const auto afterTick = playback.secToTick(secs + followYouTimingWindowSeconds);
+    const auto beforeTick = playback.secToTick(std::max<muse::secs_t>(0.0, secs - toleranceSeconds));
+    const auto afterTick = playback.secToTick(secs + toleranceSeconds);
     result.window.beforeTicks = std::max(0, result.tick - static_cast<int>(beforeTick));
     result.window.afterTicks = std::max(0, static_cast<int>(afterTick) - result.tick);
     return result;
@@ -93,6 +90,7 @@ Conductor::Conductor(const muse::modularity::ContextPtr &iocCtx, QObject *parent
     , m_transposeOffset(0)
     , m_currentChordIndex(0)
     , m_pendingTempoMultiplier(1.0)
+    , m_followYouTolerance(200)
 {
     m_tempoDebounceTimer.setSingleShot(true);
     connect(&m_tempoDebounceTimer, &QTimer::timeout, this, [this]() { applyTempoMultiplier(); });
@@ -399,6 +397,55 @@ void Conductor::applyTempoMultiplier()
         playback->setTempoMultiplier(m_pendingTempoMultiplier);
     }
     Q_EMIT tempoMultiplierChanged();
+}
+
+/*!
+ * \brief Returns the timing tolerance in milliseconds for Follow You mode.
+ */
+int Conductor::followYouTolerance() const
+{
+    return m_followYouTolerance;
+}
+
+/*!
+ * \brief Sets the timing tolerance in milliseconds for Follow You mode.
+ */
+void Conductor::setFollowYouTolerance(int tolerance)
+{
+    tolerance = std::clamp(tolerance, 50, 1000);
+    if (m_followYouTolerance == tolerance) {
+        return;
+    }
+    m_followYouTolerance = tolerance;
+    Q_EMIT followYouToleranceChanged();
+}
+
+/*!
+ * \brief Returns a localized description of the current timing tolerance.
+ */
+QString Conductor::followYouToleranceDescription() const
+{
+    return toleranceDescription(m_followYouTolerance);
+}
+
+/*!
+ * \brief Returns a localized description for the specified timing tolerance \a tolerance in milliseconds.
+ */
+QString Conductor::toleranceDescription(int tolerance)
+{
+    if (tolerance <= 100) {
+        return tr("very strict");
+    }
+    if (tolerance <= 175) {
+        return tr("strict");
+    }
+    if (tolerance <= 250) {
+        return tr("normal");
+    }
+    if (tolerance <= 400) {
+        return tr("relaxed");
+    }
+    return tr("very relaxed");
 }
 
 int Conductor::transposeOffset() const
@@ -1233,7 +1280,8 @@ void Conductor::onPlaybackPositionChanged(muse::secs_t secs)
     auto tick = playback->secToTick(secs);
 
     if (m_playMode == FollowYou) {
-        const auto timing = playbackTimingFor(*playback, secs);
+        const auto toleranceSecs = static_cast<muse::secs_t>(m_followYouTolerance) / 1000.0;
+        const auto timing = playbackTimingFor(*playback, secs, toleranceSecs);
         const auto update = m_followYou.updatePlaybackPosition(timing.tick, timing.window);
         if (update.currentChordChanged) {
             highlightCurrentNotes(true);
@@ -1566,7 +1614,8 @@ bool Conductor::currentPlaybackContext(int &tick, FollowYouTracker::TimingWindow
     }
 
     const auto secs = playbackState->playbackPosition();
-    const auto timing = playbackTimingFor(*notationPlayback, secs);
+    const auto toleranceSecs = static_cast<muse::secs_t>(m_followYouTolerance) / 1000.0;
+    const auto timing = playbackTimingFor(*notationPlayback, secs, toleranceSecs);
     tick = timing.tick;
     window = timing.window;
     return true;

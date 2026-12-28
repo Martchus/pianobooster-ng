@@ -100,6 +100,31 @@ ApplicationWindow {
                 checked: MidiManager.harpsichordFeedbackEnabled
                 onTriggered: MidiManager.harpsichordFeedbackEnabled = !MidiManager.harpsichordFeedbackEnabled
             }
+            MenuSeparator {}
+            Item {
+                implicitWidth: Math.max(toleranceLayout.implicitWidth + 24, 220)
+                implicitHeight: toleranceLayout.implicitHeight + 8
+                ColumnLayout {
+                    id: toleranceLayout
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    anchors.topMargin: 4
+                    anchors.bottomMargin: 4
+                    spacing: 2
+                    Label {
+                        text: qsTr("Tolerance: %1 ms - %2").arg(Conductor.followYouTolerance).arg(Conductor.followYouToleranceDescription)
+                    }
+                    Slider {
+                        Layout.fillWidth: true
+                        from: 50
+                        to: 1000
+                        stepSize: 25
+                        value: Conductor.followYouTolerance
+                        onMoved: Conductor.followYouTolerance = value
+                    }
+                }
+            }
         }
         CustomMenu {
             title: qsTr("?")

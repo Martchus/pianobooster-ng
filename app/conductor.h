@@ -68,6 +68,8 @@ class Conductor : public QObject, public muse::async::Asyncable, public muse::Co
     Q_PROPERTY(int selectedInstrumentStaffCount READ selectedInstrumentStaffCount NOTIFY currentInstrumentIndexChanged)
     Q_PROPERTY(int viewMode READ viewMode WRITE setViewMode NOTIFY viewModeChanged)
     Q_PROPERTY(qreal tempoMultiplier READ tempoMultiplier WRITE setTempoMultiplier NOTIFY tempoMultiplierChanged)
+    Q_PROPERTY(int followYouTolerance READ followYouTolerance WRITE setFollowYouTolerance NOTIFY followYouToleranceChanged)
+    Q_PROPERTY(QString followYouToleranceDescription READ followYouToleranceDescription NOTIFY followYouToleranceChanged)
     Q_PROPERTY(int transposeOffset READ transposeOffset WRITE setTransposeOffset NOTIFY transposeOffsetChanged)
     Q_PROPERTY(int currentExpectedNote READ currentExpectedNote NOTIFY expectedNoteChanged)
     Q_PROPERTY(QList<int> expectedNotes READ expectedNotes NOTIFY expectedNoteChanged)
@@ -106,6 +108,10 @@ public:
     void setViewMode(int mode);
     qreal tempoMultiplier() const;
     void setTempoMultiplier(qreal multiplier);
+    int followYouTolerance() const;
+    void setFollowYouTolerance(int tolerance);
+    QString followYouToleranceDescription() const;
+    static QString toleranceDescription(int tolerance);
     int transposeOffset() const;
     int currentExpectedNote() const;
     QList<int> expectedNotes() const;
@@ -142,6 +148,7 @@ Q_SIGNALS:
     void currentInstrumentIndexChanged();
     void viewModeChanged();
     void tempoMultiplierChanged();
+    void followYouToleranceChanged();
     void transposeOffsetChanged();
     void expectedNoteChanged();
     void practiceRangeChanged();
@@ -203,6 +210,7 @@ private:
     std::chrono::steady_clock::time_point m_lastCompletedPlayAlongChordTime;
     QTimer m_tempoDebounceTimer;
     double m_pendingTempoMultiplier;
+    int m_followYouTolerance;
 };
 
 inline bool Conductor::performHapticFeedback()

@@ -63,6 +63,7 @@ Settings::Settings(Conductor *conductor, MidiManager *midiManager, QObject *pare
         connect(m_conductor, &Conductor::practiceHandChanged, this, &Settings::scheduleSave);
         connect(m_conductor, &Conductor::viewModeChanged, this, &Settings::scheduleSave);
         connect(m_conductor, &Conductor::tempoMultiplierChanged, this, &Settings::scheduleSave);
+        connect(m_conductor, &Conductor::followYouToleranceChanged, this, &Settings::scheduleSave);
         connect(m_conductor, &Conductor::fileOpened, this, &Settings::addRecentFile);
     }
 
@@ -311,6 +312,9 @@ void Settings::restore()
         m_conductor->setPlayMode(settings.value(QStringLiteral("playMode"), m_conductor->playMode()).toInt());
         m_conductor->setPracticeHand(settings.value(QStringLiteral("practiceHand"), m_conductor->practiceHand()).toInt());
         m_conductor->setTempoMultiplier(settings.value(QStringLiteral("tempoMultiplier"), m_conductor->tempoMultiplier()).toReal());
+        if (settings.contains(QStringLiteral("followYouTolerance"))) {
+            m_conductor->setFollowYouTolerance(settings.value(QStringLiteral("followYouTolerance"), m_conductor->followYouTolerance()).toInt());
+        }
         settings.endGroup();
     }
 
@@ -373,6 +377,7 @@ void Settings::save()
         settings.setValue(QStringLiteral("playMode"), m_conductor->playMode());
         settings.setValue(QStringLiteral("practiceHand"), m_conductor->practiceHand());
         settings.setValue(QStringLiteral("tempoMultiplier"), m_conductor->tempoMultiplier());
+        settings.setValue(QStringLiteral("followYouTolerance"), m_conductor->followYouTolerance());
         settings.endGroup();
     }
 

@@ -177,6 +177,23 @@ Drawer {
                         onMoved: Conductor.tempoMultiplier = value
                     }
                 }
+
+                // Tolerance
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Label {
+                        text: qsTr("Tolerance: %1 ms - %2").arg(Conductor.followYouTolerance).arg(Conductor.followYouToleranceDescription)
+                    }
+                    Slider {
+                        Layout.fillWidth: true
+                        from: 50
+                        to: 1000
+                        value: Conductor.followYouTolerance
+                        stepSize: 25
+                        onMoved: Conductor.followYouTolerance = value
+                    }
+                }
                 MenuSeparator {
                     Layout.fillWidth: true
                 }
