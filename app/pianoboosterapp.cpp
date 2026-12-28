@@ -23,7 +23,11 @@
 #include "interactive/interactivemodule.h"
 #include "languages/languagesmodule.h"
 #include "log.h"
+#ifdef USE_RTMIDI_BACKEND
+#include "rtmidimodule.h"
+#else
 #include "midi/midimodule.h"
+#endif
 #include "midiremote/midiremotemodule.h"
 #include "mpe/mpemodule.h"
 #include "multiwindows/multiwindowsmodule.h"
@@ -76,7 +80,11 @@ void PianoBoosterApp::initModules()
     addModule(new muse::rcontrol::RControlModule());
     addModule(new muse::audio::AudioModule());
     addModule(new muse::draw::DrawModule());
+#ifdef USE_RTMIDI_BACKEND
+    addModule(new PianoBooster::RtMidiModule());
+#else
     addModule(new muse::midi::MidiModule());
+#endif
     addModule(new muse::midiremote::MidiRemoteModule());
     addModule(new muse::mpe::MpeModule());
     addModule(new muse::shortcuts::ShortcutsModule());

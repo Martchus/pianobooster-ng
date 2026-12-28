@@ -39,6 +39,12 @@ set(SRC_FILES
     settings.cpp
     activitynotifier.cpp)
 
+option(USE_RTMIDI_BACKEND "Use RtMidi backend for MIDI input/output" ${ANDROID})
+if (USE_RTMIDI_BACKEND)
+    list(APPEND HEADER_FILES rtmidiinport.h rtmidioutport.h rtmidimodule.h)
+    list(APPEND SRC_FILES rtmidiinport.cpp rtmidioutport.cpp rtmidimodule.cpp)
+endif ()
+
 set(QML_MAIN_FILES
     quick/qml/AboutDialog.qml
     quick/qml/CustomDialog.qml
@@ -182,10 +188,12 @@ target_include_directories(
             ${MUSESCORE_SRC_DIR}/src
             ${MUSESCORE_SRC_DIR}/muse
             ${MUSESCORE_SRC_DIR}/muse/framework
+            ${MUSESCORE_SRC_DIR}/muse/framework/midi
             ${MUSESCORE_SRC_DIR}/muse/framework/global
             ${MUSESCORE_BIN_DIR}
             ${MUSESCORE_BIN_DIR}/src
-            ${MUSESCORE_BIN_DIR}/muse/framework)
+            ${MUSESCORE_BIN_DIR}/muse/framework
+            ${MUSESCORE_BIN_DIR}/muse/framework/midi)
 
 target_link_libraries(
     ${META_TARGET_NAME}
@@ -223,6 +231,25 @@ if (UNIX AND NOT APPLE)
     find_package(ALSA QUIET)
     if (TARGET ALSA::ALSA)
         target_link_libraries(${META_TARGET_NAME} PRIVATE ALSA::ALSA)
+    endif ()
+endif ()
+
+if (USE_RTMIDI_BACKEND)
+    target_compile_definitions(${META_TARGET_NAME} PRIVATE USE_RTMIDI_BACKEND)
+    if (ANDROID)
+        # Android AMidi backend requirements: Android SDK level 29+ (Android 10+); Java helper class
+        # `com.yellowlab.rtmidi.MidiDeviceOpenedListener` (from rtmidi's contrib/java) must be bundled into the APK to handle
+        # asynchronous MIDI device opening; `com.yellowlab.rtmidi.RtMidiUsbPermission` (from rtmidi's contrib/java) can
+        # optionally be bundled to request USB permissions and obtain device descriptors / proper port names.
+        find_library(AMIDI_LIBRARY amidi REQUIRED)
+        find_library(LOG_LIBRARY log REQUIRED)
+        find_library(DL_LIBRARY dl REQUIRED)
+        find_library(RTMIDI_LIBRARY rtmidi REQUIRED)
+        target_link_libraries(${META_TARGET_NAME} PRIVATE ${RTMIDI_LIBRARY} ${AMIDI_LIBRARY} ${LOG_LIBRARY} ${DL_LIBRARY})
+    else ()
+        include(3rdPartyFunctions)
+        use_pkg_config_module(PKG_CONFIG_MODULES "rtmidi" TARGET_NAME RtMidi::RtMidi VISIBILITY PRIVATE)
+        target_link_libraries(${META_TARGET_NAME} PRIVATE RtMidi::RtMidi)
     endif ()
 endif ()
 
