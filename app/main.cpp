@@ -53,13 +53,12 @@ CPP_UTILITIES_MAIN_EXPORT int main(int argc, char *argv[])
     quickGuiArg.addSubArgument(&modeArg);
 #endif
 
-    auto fileArg = CppUtilities::Argument("file", 'f', "Score or MIDI file to open");
+    auto fileArg = CppUtilities::ConfigValueArgument("file", 'f', "Score or MIDI file to open", { "path" });
     fileArg.setRequiredValueCount(1);
-    fileArg.setFlags(CppUtilities::Argument::Flags::Combinable);
+    fileArg.setFlags(CppUtilities::Argument::Flags::Implicit | CppUtilities::Argument::Flags::Combinable);
+    quickGuiArg.addSubArgument(&fileArg);
 
-    parser.setMainArguments({ &quickGuiArg });
-    parser.addMainArgument(&parser.helpArg());
-    parser.addMainArgument(&fileArg);
+    parser.setMainArguments({ &quickGuiArg, &parser.helpArg() });
     parser.parseArgs(argc, argv);
     if (parser.helpArg().isPresent()) {
         return EXIT_SUCCESS;
