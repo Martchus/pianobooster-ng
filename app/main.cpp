@@ -87,6 +87,7 @@ CPP_UTILITIES_MAIN_EXPORT int main(int argc, char *argv[])
     SET_QT_APPLICATION_INFO;
     auto qapp = QtApplication(argc, const_cast<char **>(argv));
     qapp.setWindowIcon(QIcon(QStringLiteral(":/pianobooster/resources/pianobooster.svg")));
+    QtUtilities::deletePipelineCacheIfNeeded();
     QQuickWindow::setDefaultAlphaBuffer(true);
 
 #ifdef GUI_QTWIDGETS
