@@ -17,6 +17,12 @@ ApplicationWindow {
            ? `${Qt.application.name} - ${Conductor.scoreTitle}`
            : Qt.application.name
 
+    readonly property color lightColor: "#ffffff"
+    readonly property color darkColor: "#000000"
+    Material.theme: Settings.darkModeEnabled ? Material.Dark : Material.Light
+    Material.primary: Material.theme === Material.Light ? lightColor : darkColor
+    Material.accent: Material.theme === Material.Light ? darkColor : lightColor
+
     // The notation view relies on IMainWindow::screen() for its GUI scaling.
     // Without this bridge the main window is not associated with the QML window,
     // so guiScaling() falls back to 1 and the score is painted at the wrong scale.
@@ -25,6 +31,7 @@ ApplicationWindow {
     }
 
     menuBar: MenuBar {
+        Material.background: Material.primary
         CustomMenu {
             title: qsTr("&File")
             Action {
@@ -125,6 +132,7 @@ ApplicationWindow {
     SettingsErrorDialog {}
 
     header: ToolBar {
+        Material.background: Material.primary
         contentItem: HeaderToolBarContent {
             scoreView: mainScoreView
             onOpenFileRequested: openFileDialog.open()
@@ -136,6 +144,7 @@ ApplicationWindow {
         spacing: 0
 
         ToolBar {
+            Material.background: Material.primary
             Layout.fillWidth: true
             visible: toggleMidiAction.checked
 

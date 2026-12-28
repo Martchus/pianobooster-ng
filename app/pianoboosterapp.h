@@ -6,6 +6,7 @@
 #include "./settings.h"
 
 #include <QString>
+
 #include <memory>
 
 #include "async/asyncable.h"
@@ -51,6 +52,7 @@ protected:
     void doStartupScenario(const muse::modularity::ContextPtr &ctxId) override;
 
 private:
+    void initQmlEngine(const muse::modularity::ContextPtr &ctxId);
     void registerSoundFonts();
 
     std::unique_ptr<Conductor> m_conductor;

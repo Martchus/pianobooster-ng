@@ -7,8 +7,9 @@ import PianoBooster
 
 ToolBar {
     id: appToolBar
+    Material.background: Material.primary
 
-    required property Drawer drawer
+    required property AppDrawer drawer
     required property StackView pageStack
 
     readonly property bool isRootPage: pageStack.depth <= 1
@@ -23,19 +24,17 @@ ToolBar {
         // Menu or Back button
         ToolButton {
             visible: appToolBar.isRootPage
-            icon.name: "open-menu-symbolic"
-            text: qsTr("Menu")
+            icon.name: "hamburger-menu-symbolic"
             ToolTip.visible: hovered
-            ToolTip.text: text
+            ToolTip.text: qsTr("Menu")
             onClicked: appToolBar.drawer.open()
         }
 
         ToolButton {
             visible: !appToolBar.isRootPage
             icon.name: "go-previous-symbolic"
-            text: qsTr("Back")
             ToolTip.visible: hovered
-            ToolTip.text: text
+            ToolTip.text: qsTr("Back")
             onClicked: appToolBar.pageStack.pop()
         }
 
@@ -54,6 +53,34 @@ ToolBar {
         RowLayout {
             visible: appToolBar.isRootPage
             spacing: 2
+
+            ToolButton {
+                display: AbstractButton.IconOnly
+                icon.name: "zoom-out-symbolic"
+                text: qsTr("Zoom Out")
+                ToolTip.visible: hovered
+                ToolTip.text: text
+                enabled: Conductor.hasScore
+                onClicked: appToolBar.drawer.scoreView?.zoomOut()
+            }
+            ToolButton {
+                display: AbstractButton.IconOnly
+                icon.name: "zoom-in-symbolic"
+                text: qsTr("Zoom In")
+                ToolTip.visible: hovered
+                ToolTip.text: text
+                enabled: Conductor.hasScore
+                onClicked: appToolBar.drawer.scoreView?.zoomIn()
+            }
+            ToolButton {
+                display: AbstractButton.IconOnly
+                icon.name: "view-zoom-fit-width-symbolic"
+                text: qsTr("Fit Width")
+                ToolTip.visible: hovered
+                ToolTip.text: text
+                enabled: Conductor.hasScore
+                onClicked: appToolBar.drawer.scoreView?.zoomToPageWidth()
+            }
 
             ToolButton {
                 display: AbstractButton.IconOnly

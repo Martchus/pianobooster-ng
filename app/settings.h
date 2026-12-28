@@ -2,11 +2,14 @@
 #define PIANOBOOSTER_SETTINGS_H
 
 #include <QObject>
+#include <QPalette>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
-#include <memory>
+
 #include <qqmlintegration.h>
+
+#include <memory>
 
 QT_FORWARD_DECLARE_CLASS(QSettings)
 QT_FORWARD_DECLARE_CLASS(QQmlEngine)
@@ -34,6 +37,7 @@ class Settings : public QObject {
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
     Q_PROPERTY(bool hasError READ hasError NOTIFY errorMessageChanged)
     Q_PROPERTY(bool uiSettingsSupported READ isUiSettingsSupported CONSTANT)
+    Q_PROPERTY(bool darkModeEnabled READ isDarkModeEnabled WRITE setDarkModeEnabled NOTIFY darkModeEnabledChanged)
 
 public:
 #ifdef GUI_QTWIDGETS
@@ -54,6 +58,8 @@ public:
     const QString &errorMessage() const;
     bool hasError() const;
     bool isUiSettingsSupported() const;
+    bool isDarkModeEnabled() const;
+    void setDarkModeEnabled(bool darkModeEnabled);
 
 public Q_SLOTS:
     void restore();
@@ -62,6 +68,8 @@ public Q_SLOTS:
     void addRecentFile(const QString &filePath);
     void clearRecentFiles();
     void showUiSettingsDialog();
+    void applyDarkmodeChange(const QPalette &palette);
+    void applyDarkmodeChange(bool isDarkColorSchemeEnabled, bool isDarkPaletteEnabled);
 
 Q_SIGNALS:
     void keyboardVisibleChanged();
@@ -69,6 +77,8 @@ Q_SIGNALS:
     void recentFilesChanged();
     void errorMessageChanged();
     void settingsError(const QString &errorMessage);
+    void darkModeEnabledChanged(bool darkModeEnabled);
+    void retranslate();
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -86,11 +96,26 @@ private:
     bool m_midiToolbarVisible = true;
     bool m_restoring = false;
     bool m_intermediateSaves = false;
+    bool m_darkModeEnabled = false;
+    bool m_darkColorScheme = false;
+    bool m_darkPalette = false;
 #ifdef GUI_QTWIDGETS
     std::unique_ptr<QtUtilities::QtSettings> m_qtSettings;
     std::unique_ptr<QtUtilities::SettingsDialog> m_settingsDlg;
 #endif
 };
+
+inline bool Settings::isDarkModeEnabled() const
+{
+    return m_darkModeEnabled;
+}
+
+inline void Settings::setDarkModeEnabled(bool darkModeEnabled)
+{
+    if (darkModeEnabled != m_darkModeEnabled) {
+        emit darkModeEnabledChanged(m_darkModeEnabled = darkModeEnabled);
+    }
+}
 
 } // namespace PianoBooster
 

@@ -21,14 +21,14 @@ Drawer {
         MidiConfigPage {}
     }
 
-    ScrollView {
-        id: drawerScrollView
+    CustomFlickable {
         anchors.fill: parent
-        contentWidth: availableWidth
+        contentHeight: drawerLayout.height
         clip: true
 
         ColumnLayout {
-            width: drawerScrollView.availableWidth
+            id: drawerLayout
+            width: parent.width
             spacing: 8
 
             // Header
@@ -161,6 +161,46 @@ Drawer {
                     }
                 }
 
+                // Tempo
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Label {
+                        text: qsTr("Tempo: %1%").arg(Math.round(Conductor.tempoMultiplier * 100))
+                    }
+                    Slider {
+                        Layout.fillWidth: true
+                        from: 0.2
+                        to: 2.0
+                        value: Conductor.tempoMultiplier
+                        stepSize: 0.05
+                        onMoved: Conductor.tempoMultiplier = value
+                    }
+                }
+                MenuSeparator {
+                    Layout.fillWidth: true
+                }
+
+                // Configuration
+                SwitchDelegate {
+                    Layout.fillWidth: true
+                    text: qsTr("Piano Keyboard")
+                    checked: Settings.keyboardVisible
+                    onToggled: Settings.keyboardVisible = checked
+                }
+                ItemDelegate {
+                    Layout.fillWidth: true
+                    icon.name: "preferences-system-symbolic"
+                    text: qsTr("MIDI Configuration…")
+                    onClicked: {
+                        appDrawer.close()
+                        appDrawer.pageStack.push(midiConfigPageComponent)
+                    }
+                }
+                MenuSeparator {
+                    Layout.fillWidth: true
+                }
+
                 // Transpose
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -232,47 +272,7 @@ Drawer {
                         }
                     }
                 }
-
-                // Tempo
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-                    Label {
-                        text: qsTr("Tempo: %1%").arg(Math.round(Conductor.tempoMultiplier * 100))
-                    }
-                    Slider {
-                        Layout.fillWidth: true
-                        from: 0.2
-                        to: 2.0
-                        value: Conductor.tempoMultiplier
-                        stepSize: 0.05
-                        onMoved: Conductor.tempoMultiplier = value
-                    }
-                }
             }
-
-            MenuSeparator {
-                Layout.fillWidth: true
-            }
-
-            // View & Configuration
-            SwitchDelegate {
-                Layout.fillWidth: true
-                text: qsTr("Piano Keyboard")
-                checked: Settings.keyboardVisible
-                onToggled: Settings.keyboardVisible = checked
-            }
-
-            ItemDelegate {
-                Layout.fillWidth: true
-                icon.name: "preferences-system-symbolic"
-                text: qsTr("MIDI Configuration…")
-                onClicked: {
-                    appDrawer.close()
-                    appDrawer.pageStack.push(midiConfigPageComponent)
-                }
-            }
-
             MenuSeparator {
                 Layout.fillWidth: true
             }

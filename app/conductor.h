@@ -5,7 +5,11 @@
 #include "./mscorecompat.h"
 #include "./rating.h"
 
+#include "async/asyncable.h"
+#include "global/modularity/ioc.h"
 #include "types/secs.h"
+
+#include <qtutilities/misc/desktoputils.h>
 
 #include <QColor>
 #include <QObject>
@@ -13,13 +17,11 @@
 #include <QString>
 #include <QTimer>
 #include <QUrl>
-#include <chrono>
-#include <qqmlintegration.h>
-#include <vector>
 
-#include "async/asyncable.h"
-#include "global/modularity/ioc.h"
-#include "project/inotationproject_fwd.h"
+#include <qqmlintegration.h>
+
+#include <chrono>
+#include <vector>
 
 QT_FORWARD_DECLARE_CLASS(QQmlEngine)
 QT_FORWARD_DECLARE_CLASS(QJSEngine)
@@ -127,6 +129,7 @@ public Q_SLOTS:
     void onNotePlayed(int pitch, int velocity);
     void onNoteReleased(int pitch);
     void clearWrongNotes();
+    bool performHapticFeedback();
 
 Q_SIGNALS:
     void fileOpened(const QString &filePath);
@@ -201,6 +204,11 @@ private:
     QTimer m_tempoDebounceTimer;
     double m_pendingTempoMultiplier;
 };
+
+inline bool Conductor::performHapticFeedback()
+{
+    return QtUtilities::performHapticFeedback();
+}
 
 } // namespace PianoBooster
 

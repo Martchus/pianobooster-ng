@@ -39,8 +39,15 @@ set(SRC_FILES
     settings.cpp
     activitynotifier.cpp)
 
-set(QML_MAIN_FILES quick/qml/AboutDialog.qml quick/qml/CustomDialog.qml quick/qml/CustomMenu.qml quick/qml/PianoKeyboard.qml
-                   quick/qml/ScoreView.qml quick/qml/SettingsErrorDialog.qml)
+set(QML_MAIN_FILES
+    quick/qml/AboutDialog.qml
+    quick/qml/CustomDialog.qml
+    quick/qml/CustomListView.qml
+    quick/qml/CustomFlickable.qml
+    quick/qml/CustomMenu.qml
+    quick/qml/PianoKeyboard.qml
+    quick/qml/ScoreView.qml
+    quick/qml/SettingsErrorDialog.qml)
 set(QML_MAIN_FILES_DESKTOP quick/qml/HeaderToolBarContent.qml quick/qml/MainWindow.qml quick/qml/MidiToolBarContent.qml)
 set(QML_MAIN_FILES_APP quick/qml/AppDrawer.qml quick/qml/AppToolBar.qml quick/qml/AppWindow.qml quick/qml/MidiConfigPage.qml
                        quick/qml/ScorePage.qml)
@@ -65,7 +72,7 @@ set(REQUIRED_ICONS
     zoom-in-symbolic
     zoom-out-symbolic
     help-about-symbolic
-    open-menu-symbolic
+    hamburger-menu-symbolic
     go-previous-symbolic
     view-more-symbolic
     view-refresh-symbolic

@@ -6,9 +6,11 @@
 #include "resources/config.h"
 #include "resources/qtconfig.h"
 
+#include <qtutilities/misc/desktoputils.h>
 #include <qtutilities/resources/resources.h>
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -38,6 +40,9 @@ Settings::Settings(Conductor *conductor, MidiManager *midiManager, std::unique_p
     , m_qtSettings(std::move(qtSettings))
 {
     if (auto *const app = QCoreApplication::instance()) {
+        if (auto *guiApp = qobject_cast<QGuiApplication *>(app)) {
+            m_darkPalette = QT_UTILITIES_IS_PALETTE_DARK(guiApp->palette());
+        }
         app->installEventFilter(this);
     }
 #else
@@ -246,6 +251,27 @@ void Settings::showUiSettingsDialog()
 #endif
 }
 
+void Settings::applyDarkmodeChange(const QPalette &palette)
+{
+    applyDarkmodeChange(m_darkColorScheme, QT_UTILITIES_IS_PALETTE_DARK(palette));
+}
+
+void Settings::applyDarkmodeChange(bool isDarkColorSchemeEnabled, bool isDarkPaletteEnabled)
+{
+    m_darkColorScheme = isDarkColorSchemeEnabled;
+    m_darkPalette = isDarkPaletteEnabled;
+    const auto isDarkmodeEnabled = m_darkColorScheme || m_darkPalette;
+#ifdef GUI_QTWIDGETS
+    m_qtSettings->reapplyDefaultIconTheme(isDarkmodeEnabled);
+#endif
+    if (isDarkmodeEnabled == m_darkModeEnabled) {
+        return;
+    }
+    qDebug() << "Darkmode has changed: " << isDarkmodeEnabled;
+    m_darkModeEnabled = isDarkmodeEnabled;
+    emit darkModeEnabledChanged(isDarkmodeEnabled);
+}
+
 /*!
  * \brief Schedules a debounced save operation to avoid excessive disk writes.
  */
@@ -397,18 +423,25 @@ void Settings::handleSettingsError(const QSettings &settings)
 }
 
 /*!
- * \brief Filters application events to detect palette changes.
+ * \brief Filters application events to detect palette and language changes.
  */
 bool Settings::eventFilter(QObject *watched, QEvent *event)
 {
-#ifdef GUI_QTWIDGETS
-    if (event->type() == QEvent::ApplicationPaletteChange || event->type() == QEvent::PaletteChange) {
-        if (m_qtSettings) {
-            m_qtSettings->reevaluatePaletteAndDefaultIconTheme();
+    Q_UNUSED(watched)
+    switch (event->type()) {
+    case QEvent::ApplicationPaletteChange:
+#ifndef QT_UTILITIES_DARK_MODE_FROM_COLOR_SCHEME
+        if (auto *guiApp = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
+            applyDarkmodeChange(guiApp->palette());
         }
-    }
 #endif
-    return QObject::eventFilter(watched, event);
+        break;
+    case QEvent::LanguageChange:
+        emit retranslate();
+        break;
+    default:;
+    }
+    return false;
 }
 
 } // namespace PianoBooster

@@ -15,6 +15,12 @@ ApplicationWindow {
            ? `${Qt.application.name} - ${Conductor.scoreTitle}`
            : Qt.application.name
 
+    readonly property color lightColor: "#ffffff"
+    readonly property color darkColor: "#000000"
+    Material.theme: Settings.darkModeEnabled ? Material.Dark : Material.Light
+    Material.primary: Material.theme === Material.Light ? lightColor : darkColor
+    Material.accent: Material.theme === Material.Light ? darkColor : lightColor
+
     MainWindowBridge {
         window: appWindow
     }
@@ -70,6 +76,8 @@ ApplicationWindow {
     StackView {
         id: pageStack
         anchors.fill: parent
+        anchors.leftMargin: drawer.visible ? drawer.effectiveWidth : parent.SafeArea.margins.left
+        anchors.rightMargin: parent.SafeArea.margins.right
         clip: true
 
         initialItem: ScorePage {

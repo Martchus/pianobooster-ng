@@ -141,22 +141,11 @@ bool PianoBoosterApp::loadMainWindow(const muse::modularity::ContextPtr &ctxId)
     m_settings = std::make_unique<Settings>(m_conductor.get(), m_midiManager.get());
 #endif
 
-    auto uiConfig = muse::modularity::globalIoc()->resolve<muse::ui::IUiConfiguration>("ui");
-    if (uiConfig) {
+    if (auto uiConfig = muse::modularity::globalIoc()->resolve<muse::ui::IUiConfiguration>("ui")) {
         uiConfig->setCustomPhysicalDotsPerInch(96.0);
     }
 
-    auto uiengine = muse::modularity::ioc(ctxId)->resolve<muse::ui::IUiEngine>("app");
-    if (uiengine && uiengine->qmlAppEngine()) {
-        m_appInfo = std::make_unique<AppInfo>(nullptr);
-        auto *const qmlEngine = uiengine->qmlAppEngine();
-        dataObjectToProperty(qmlEngine, m_conductor.get());
-        dataObjectToProperty(qmlEngine, m_midiManager.get());
-        dataObjectToProperty(qmlEngine, m_conductor->rating());
-        dataObjectToProperty(qmlEngine, m_appInfo.get());
-        dataObjectToProperty(qmlEngine, m_settings.get());
-    }
-
+    initQmlEngine(ctxId);
     return muse::ui::GuiApplication::loadMainWindow(ctxId);
 }
 
@@ -231,6 +220,27 @@ void PianoBoosterApp::doStartupScenario(const muse::modularity::ContextPtr &ctxI
     if (!m_initialFilePath.isEmpty() && m_conductor) {
         m_conductor->openFilePath(m_initialFilePath);
     }
+}
+
+void PianoBoosterApp::initQmlEngine(const muse::modularity::ContextPtr &ctxId)
+{
+    auto uiengine = muse::modularity::ioc(ctxId)->resolve<muse::ui::IUiEngine>("app");
+    if (!uiengine) {
+        LOGE() << "Unable to resolve muse::ui::IUiEngine.";
+        return;
+    }
+    auto qmlEngine = uiengine->qmlAppEngine();
+    if (!qmlEngine) {
+        LOGE() << "No QML engine present.";
+        return;
+    }
+    m_appInfo = std::make_unique<AppInfo>(nullptr);
+    dataObjectToProperty(qmlEngine, m_conductor.get());
+    dataObjectToProperty(qmlEngine, m_midiManager.get());
+    dataObjectToProperty(qmlEngine, m_conductor->rating());
+    dataObjectToProperty(qmlEngine, m_appInfo.get());
+    dataObjectToProperty(qmlEngine, m_settings.get());
+    QObject::connect(m_settings.get(), &Settings::retranslate, qmlEngine, &QQmlEngine::retranslate);
 }
 
 void PianoBoosterApp::registerSoundFonts()
