@@ -717,11 +717,19 @@ constexpr auto intervalForSemitones(int semitones)
 } // namespace
 
 /*!
- * \brief Transposes the current score by the given number of semitones using MuseScore interaction.
+ * \brief Transposes the score to the given target offset in semitones relative to the original score.
+ * \details Transposition is always performed relative to the unmodified base score by undoing any active
+ * transposition first. This avoids accumulating enharmonic spelling drift from repeated incremental
+ * shifts and guarantees that returning to offset 0 completely restores the score as initially loaded.
+ * \param targetOffset Target transposition in semitones (-12 to +12).
+ * \return True if the transposition was successful or already matched the target.
  */
-bool Conductor::applyTransposition(int semitoneSteps)
+bool Conductor::setTransposeOffset(int targetOffset)
 {
-    if (semitoneSteps == 0) {
+    if (targetOffset < -12 || targetOffset > 12) {
+        return false;
+    }
+    if (targetOffset == m_transposeOffset) {
         return true;
     }
 
@@ -738,23 +746,46 @@ bool Conductor::applyTransposition(int semitoneSteps)
 
     clearWrongNotes();
 
-    auto options = mu::notation::TransposeOptions();
-    options.mode = mu::notation::TransposeMode::BY_INTERVAL;
-    options.direction = semitoneSteps > 0 ? mu::notation::TransposeDirection::UP : mu::notation::TransposeDirection::DOWN;
-    options.interval = intervalForSemitones(std::abs(semitoneSteps));
-    options.needTransposeKeys = true;
-    options.needTransposeChordNames = true;
-    options.needTransposeDoubleSharpsFlats = false;
-
-    interaction->select(mu::notation::SelectionTarget::All);
-    const auto transposed = interaction->transpose(options);
-    interaction->clearSelection();
-
-    if (!transposed) {
-        return false;
+    // Revert previous transposition back to the pristine base score
+    if (m_transposeOffset != 0) {
+        interaction->undo();
+        interaction->clearSelection();
     }
 
-    m_transposeOffset += semitoneSteps;
+    // Apply new transposition from the base score if target is non-zero
+    if (targetOffset != 0) {
+        auto options = mu::notation::TransposeOptions();
+        options.mode = mu::notation::TransposeMode::BY_INTERVAL;
+        options.direction = targetOffset > 0 ? mu::notation::TransposeDirection::UP : mu::notation::TransposeDirection::DOWN;
+        options.interval = intervalForSemitones(std::abs(targetOffset));
+        options.needTransposeKeys = true;
+        options.needTransposeChordNames = true;
+        options.needTransposeDoubleSharpsFlats = false;
+
+        interaction->select(mu::notation::SelectionTarget::All);
+        const auto transposed = interaction->transpose(options);
+        interaction->clearSelection();
+
+        if (!transposed) {
+            m_transposeOffset = 0;
+            parseScoreChords(false);
+            applyPlaybackNoteFiltering();
+            updateStaffStyling();
+
+            if (notation->masterNotation()) {
+                auto playback = notation->masterNotation()->playback();
+                if (playback) {
+                    playback->reload();
+                }
+            }
+
+            Q_EMIT transposeOffsetChanged();
+            Q_EMIT expectedNoteChanged();
+            return false;
+        }
+    }
+
+    m_transposeOffset = targetOffset;
 
     parseScoreChords(false);
     applyPlaybackNoteFiltering();
@@ -777,7 +808,7 @@ void Conductor::transposeUp()
     if (m_transposeOffset >= 12) {
         return;
     }
-    applyTransposition(1);
+    setTransposeOffset(m_transposeOffset + 1);
 }
 
 void Conductor::transposeDown()
@@ -785,15 +816,12 @@ void Conductor::transposeDown()
     if (m_transposeOffset <= -12) {
         return;
     }
-    applyTransposition(-1);
+    setTransposeOffset(m_transposeOffset - 1);
 }
 
 void Conductor::resetTranspose()
 {
-    if (m_transposeOffset == 0) {
-        return;
-    }
-    applyTransposition(-m_transposeOffset);
+    setTransposeOffset(0);
 }
 
 void Conductor::onNotePlayed(int pitch, int velocity)

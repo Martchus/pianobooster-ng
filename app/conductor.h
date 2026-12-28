@@ -68,7 +68,7 @@ class Conductor : public QObject, public muse::async::Asyncable, public muse::Co
     Q_PROPERTY(int selectedInstrumentStaffCount READ selectedInstrumentStaffCount NOTIFY currentInstrumentIndexChanged)
     Q_PROPERTY(int viewMode READ viewMode WRITE setViewMode NOTIFY viewModeChanged)
     Q_PROPERTY(qreal tempoMultiplier READ tempoMultiplier WRITE setTempoMultiplier NOTIFY tempoMultiplierChanged)
-    Q_PROPERTY(int transposeOffset READ transposeOffset NOTIFY transposeOffsetChanged)
+    Q_PROPERTY(int transposeOffset READ transposeOffset WRITE setTransposeOffset NOTIFY transposeOffsetChanged)
     Q_PROPERTY(int currentExpectedNote READ currentExpectedNote NOTIFY expectedNoteChanged)
     Q_PROPERTY(QList<int> expectedNotes READ expectedNotes NOTIFY expectedNoteChanged)
     Q_PROPERTY(QString currentChordName READ currentChordName NOTIFY expectedNoteChanged)
@@ -126,6 +126,7 @@ public Q_SLOTS:
     void transposeUp();
     void transposeDown();
     void resetTranspose();
+    bool setTransposeOffset(int targetOffset);
     void onNotePlayed(int pitch, int velocity);
     void onNoteReleased(int pitch);
     void clearWrongNotes();
@@ -162,7 +163,6 @@ private:
         bool completed = false;
     };
 
-    bool applyTransposition(int semitoneSteps);
     void parseScoreChords(bool resetRating = true);
     void applyPlaybackNoteFiltering();
     bool shouldPlayNoteOnStaff(int staffIndex) const;
