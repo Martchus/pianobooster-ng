@@ -713,10 +713,7 @@ void Conductor::stop()
         playback->seekBeat(0, 0);
         highlightCurrentNotes(false);
         m_currentChordIndex = 0;
-        for (auto &chord : m_practiceChords) {
-            std::fill(chord.matchedNotes.begin(), chord.matchedNotes.end(), false);
-            chord.completed = false;
-        }
+        resetChords(0);
         m_followYou.reset();
         m_lastCompletedPlayAlongChordPitches.clear();
         clearWrongNotes();
@@ -1229,9 +1226,7 @@ void Conductor::seekToLogicalX(qreal x)
         clearWrongNotes();
         highlightCurrentNotes(false);
         m_currentChordIndex = targetIndex;
-        auto &chord = m_practiceChords[m_currentChordIndex];
-        std::fill(chord.matchedNotes.begin(), chord.matchedNotes.end(), false);
-        chord.completed = false;
+        resetChords(targetIndex);
         m_lastCompletedPlayAlongChordPitches.clear();
         if (m_playMode == FollowYou) {
             m_followYou.seekToChord(targetIndex);
@@ -1282,6 +1277,11 @@ void Conductor::onPlaybackPositionChanged(muse::secs_t secs)
     if (m_playMode == FollowYou) {
         const auto toleranceSecs = static_cast<muse::secs_t>(m_followYouTolerance) / 1000.0;
         const auto timing = playbackTimingFor(*playback, secs, toleranceSecs);
+        if (m_followYou.currentChordIndex() < m_practiceChords.size()
+            && timing.tick < m_practiceChords[m_followYou.currentChordIndex()].tick - timing.window.beforeTicks) {
+            syncFollowYouToPlayback();
+            return;
+        }
         const auto update = m_followYou.updatePlaybackPosition(timing.tick, timing.window);
         if (update.currentChordChanged) {
             highlightCurrentNotes(true);
@@ -1315,6 +1315,11 @@ void Conductor::onPlaybackPositionChanged(muse::secs_t secs)
 
     if (targetIndex != m_currentChordIndex) {
         highlightCurrentNotes(false);
+        if (targetIndex < m_currentChordIndex) {
+            resetChords(targetIndex);
+            m_lastCompletedPlayAlongChordPitches.clear();
+            clearWrongNotes();
+        }
         m_currentChordIndex = targetIndex;
         highlightCurrentNotes(true);
         Q_EMIT expectedNoteChanged();
@@ -1543,6 +1548,40 @@ void Conductor::updateStaffStyling()
     });
 }
 
+/*!
+ * \brief Resets completion, matching state, and notehead colors for practice chords starting from the given index.
+ */
+void Conductor::resetChords(std::size_t fromIndex)
+{
+    if (fromIndex >= m_practiceChords.size()) {
+        return;
+    }
+
+    const auto inactiveColor = muse::draw::Color(170, 170, 170, 140);
+    const auto activeColor = muse::draw::Color(0, 0, 0, 255);
+    const auto isSingleStaff = (selectedInstrumentStaffCount() <= 1);
+
+    for (auto i = fromIndex; i < m_practiceChords.size(); ++i) {
+        auto &chord = m_practiceChords[i];
+        std::fill(chord.matchedNotes.begin(), chord.matchedNotes.end(), false);
+        chord.completed = false;
+        for (auto n = std::size_t(0); n < chord.notePtrs.size(); ++n) {
+            if (!chord.notePtrs[n]) {
+                continue;
+            }
+            auto active = bool(true);
+            if (m_playMode != Listen && !isSingleStaff) {
+                if (m_practiceHand == RightHand && chord.staffIndices[n] != 0) {
+                    active = false;
+                } else if (m_practiceHand == LeftHand && chord.staffIndices[n] == 0) {
+                    active = false;
+                }
+            }
+            chord.notePtrs[n]->setColor(active ? activeColor : inactiveColor);
+        }
+    }
+}
+
 void Conductor::highlightCurrentNotes(bool active)
 {
     auto activeIdx = activeChordIndex();
@@ -1556,8 +1595,9 @@ void Conductor::highlightCurrentNotes(bool active)
     }
 
     const auto &chord = m_practiceChords[activeIdx];
-    auto color = active ? muse::draw::Color(30, 120, 240) // Blue active indicator
-                        : muse::draw::Color(0, 0, 0);
+    const auto activeColor = muse::draw::Color(30, 120, 240); // Blue active indicator
+    const auto hitColor = muse::draw::Color(40, 180, 40); // Hit color (green)
+    const auto normalColor = muse::draw::Color(0, 0, 0);
 
     const auto isSingleStaff = (selectedInstrumentStaffCount() <= 1);
     for (auto i = std::size_t(0); i < chord.notePtrs.size(); ++i) {
@@ -1570,7 +1610,13 @@ void Conductor::highlightCurrentNotes(bool active)
                     continue;
                 }
             }
-            chord.notePtrs[i]->setColor(color);
+            if (active) {
+                chord.notePtrs[i]->setColor(activeColor);
+            } else if (i < chord.matchedNotes.size() && chord.matchedNotes[i]) {
+                chord.notePtrs[i]->setColor(hitColor);
+            } else {
+                chord.notePtrs[i]->setColor(normalColor);
+            }
         }
     }
 }
@@ -1597,7 +1643,11 @@ void Conductor::syncFollowYouToPlayback()
         }
         targetIndex = i - 1;
     }
+    highlightCurrentNotes(false);
+    resetChords(targetIndex);
     m_followYou.seekToChord(targetIndex);
+    highlightCurrentNotes(true);
+    Q_EMIT expectedNoteChanged();
 }
 
 bool Conductor::currentPlaybackContext(int &tick, FollowYouTracker::TimingWindow &window) const

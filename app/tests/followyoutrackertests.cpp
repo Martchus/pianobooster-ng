@@ -275,9 +275,16 @@ void FollowYouTrackerTests::testSeekResetsTargetChordProgress()
     tracker.onNotePlayed(60, 1000, window);
     QCOMPARE(tracker.currentChordIndex(), std::size_t(1));
 
+    tracker.onNotePlayed(62, 2000, window);
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(2));
+
     tracker.seekToChord(0);
     QCOMPARE(tracker.currentChordIndex(), std::size_t(0));
     QCOMPARE(tracker.expectedNotes(), std::vector<int>({ 60 }));
+
+    tracker.onNotePlayed(60, 1000, window);
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(1));
+    QCOMPARE(tracker.expectedNotes(), std::vector<int>({ 62 }));
 }
 
 void FollowYouTrackerTests::testReplayAlreadyMatchedNoteInIncompleteChordIsNotRejected()

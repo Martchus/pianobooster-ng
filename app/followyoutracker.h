@@ -66,7 +66,7 @@ public:
     void reset();
 
     /*!
-     * \brief Moves the focus to the given chord and resets that chord's progress.
+     * \brief Moves the focus to the given chord and resets progress for that and all subsequent chords.
      */
     void seekToChord(std::size_t chordIndex);
 

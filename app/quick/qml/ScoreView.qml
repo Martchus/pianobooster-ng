@@ -66,6 +66,7 @@ Item {
                 if (Conductor.viewMode === 1) {
                     paintView.centerOnLogicalRect(Conductor.currentChordLogicalRect)
                 }
+                paintView.update()
             }
             function onExpectedNoteChanged() {
                 if (Conductor.hasScore) {

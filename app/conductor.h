@@ -174,6 +174,7 @@ private:
     void applyPlaybackNoteFiltering();
     bool shouldPlayNoteOnStaff(int staffIndex) const;
     void updateStaffStyling();
+    void resetChords(std::size_t fromIndex = 0);
     void highlightCurrentNotes(bool active);
     void setupPlaybackListeners();
     void onPlaybackPositionChanged(muse::secs_t secs);

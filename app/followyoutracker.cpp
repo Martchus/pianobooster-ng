@@ -40,9 +40,11 @@ void FollowYouTracker::seekToChord(std::size_t chordIndex)
     m_waitingForPlayer = false;
     m_lastCompletedChordPitches.clear();
     m_currentChordIndex = chordIndex;
-    auto &chord = m_chords[m_currentChordIndex];
-    chord.matchedNotes.assign(chord.pitches.size(), false);
-    chord.completed = false;
+    for (auto i = chordIndex; i < m_chords.size(); ++i) {
+        auto &chord = m_chords[i];
+        chord.matchedNotes.assign(chord.pitches.size(), false);
+        chord.completed = false;
+    }
     advancePastCompletedChords();
 }
 
