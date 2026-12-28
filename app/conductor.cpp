@@ -690,6 +690,23 @@ void Conductor::togglePlayPause()
 }
 
 namespace {
+
+static constexpr int semitoneIntervals[13] = {
+    0, // 0 semitones: Perfect Unison
+    3, // 1 semitone:  Minor Second
+    4, // 2 semitones: Major Second
+    7, // 3 semitones: Minor Third
+    8, // 4 semitones: Major Third
+    11, // 5 semitones: Perfect Fourth
+    12, // 6 semitones: Augmented Fourth
+    14, // 7 semitones: Perfect Fifth
+    17, // 8 semitones: Minor Sixth
+    18, // 9 semitones: Major Sixth
+    21, // 10 semitones: Minor Seventh
+    22, // 11 semitones: Major Seventh
+    25, // 12 semitones: Perfect Octave
+};
+
 /*!
  * \brief Maps a semitone step count (0 to 12) to the corresponding diatonic interval index in MuseScore.
  * \details Choosing diatonic intervals (e.g. minor second instead of augmented unison for 1 semitone)
@@ -697,22 +714,7 @@ namespace {
  */
 constexpr auto intervalForSemitones(int semitones)
 {
-    constexpr int intervals[13] = {
-        0, // 0 semitones: Perfect Unison
-        3, // 1 semitone:  Minor Second
-        4, // 2 semitones: Major Second
-        7, // 3 semitones: Minor Third
-        8, // 4 semitones: Major Third
-        11, // 5 semitones: Perfect Fourth
-        12, // 6 semitones: Augmented Fourth
-        14, // 7 semitones: Perfect Fifth
-        17, // 8 semitones: Minor Sixth
-        18, // 9 semitones: Major Sixth
-        21, // 10 semitones: Minor Seventh
-        22, // 11 semitones: Major Seventh
-        25, // 12 semitones: Perfect Octave
-    };
-    return semitones >= 0 && semitones <= 12 ? intervals[semitones] : 0;
+    return semitones >= 0 && semitones <= 12 ? semitoneIntervals[semitones] : 0;
 }
 } // namespace
 
