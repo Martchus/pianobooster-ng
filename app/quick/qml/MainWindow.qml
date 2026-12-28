@@ -155,6 +155,139 @@ ApplicationWindow {
             }
         }
         CustomMenu {
+            title: qsTr("&Transpose")
+            Action {
+                text: qsTr("Transpose &Up (+1)")
+                icon.name: "list-add-symbolic"
+                enabled: Conductor.hasScore && Conductor.transposeOffset < 12
+                onTriggered: Conductor.transposeUp()
+            }
+            Action {
+                text: qsTr("Transpose &Down (-1)")
+                icon.name: "list-remove-symbolic"
+                enabled: Conductor.hasScore && Conductor.transposeOffset > -12
+                onTriggered: Conductor.transposeDown()
+            }
+            Action {
+                text: qsTr("&Reset Transposition (0)")
+                icon.name: "edit-reset-symbolic"
+                enabled: Conductor.hasScore && Conductor.transposeOffset !== 0
+                onTriggered: Conductor.resetTranspose()
+            }
+            MenuSeparator {}
+            CustomMenu {
+                id: setTransposeMenu
+                title: qsTr("&Set Transposition")
+                enabled: Conductor.hasScore
+                Instantiator {
+                    model: [
+                        { text: "+12 (Octave Up)", value: 12 },
+                        { text: "+11 (Major 7th)", value: 11 },
+                        { text: "+10 (Minor 7th)", value: 10 },
+                        { text: "+9 (Major 6th)", value: 9 },
+                        { text: "+8 (Minor 6th)", value: 8 },
+                        { text: "+7 (Perfect 5th)", value: 7 },
+                        { text: "+6 (Tritone)", value: 6 },
+                        { text: "+5 (Perfect 4th)", value: 5 },
+                        { text: "+4 (Major 3rd)", value: 4 },
+                        { text: "+3 (Minor 3rd)", value: 3 },
+                        { text: "+2 (Major 2nd)", value: 2 },
+                        { text: "+1 (Minor 2nd)", value: 1 },
+                        { text: "0 (Original Pitch)", value: 0 },
+                        { text: "-1 (Minor 2nd)", value: -1 },
+                        { text: "-2 (Major 2nd)", value: -2 },
+                        { text: "-3 (Minor 3rd)", value: -3 },
+                        { text: "-4 (Major 3rd)", value: -4 },
+                        { text: "-5 (Perfect 4th)", value: -5 },
+                        { text: "-6 (Tritone)", value: -6 },
+                        { text: "-7 (Perfect 5th)", value: -7 },
+                        { text: "-8 (Minor 6th)", value: -8 },
+                        { text: "-9 (Major 6th)", value: -9 },
+                        { text: "-10 (Minor 7th)", value: -10 },
+                        { text: "-11 (Major 7th)", value: -11 },
+                        { text: "-12 (Octave Down)", value: -12 }
+                    ]
+                    delegate: Action {
+                        required property var modelData
+                        text: modelData.text
+                        checkable: true
+                        checked: Conductor.transposeOffset === modelData.value
+                        onTriggered: Conductor.setTransposeOffset(modelData.value)
+                    }
+                    onObjectAdded: (index, object) => setTransposeMenu.insertAction(index, object)
+                    onObjectRemoved: (index, object) => setTransposeMenu.removeAction(object)
+                }
+            }
+        }
+        CustomMenu {
+            title: qsTr("&Key Signature")
+            Action {
+                text: qsTr("&Default (from score)")
+                enabled: Conductor.hasScore
+                checkable: true
+                checked: Conductor.keySignatureOverride === Conductor.AutoKeySignature
+                onTriggered: Conductor.resetKeySignatureOverride()
+            }
+            MenuSeparator {}
+            Action {
+                text: qsTr("&C Major / A Minor (0 accidentals)")
+                enabled: Conductor.hasScore
+                checkable: true
+                checked: Conductor.keySignatureOverride === Conductor.C_Major_A_Minor
+                onTriggered: Conductor.setKeySignatureOverride(Conductor.C_Major_A_Minor)
+            }
+            CustomMenu {
+                id: sharpsMenu
+                title: qsTr("&Sharps (♯)")
+                enabled: Conductor.hasScore
+                Instantiator {
+                    model: [
+                        { text: qsTr("G Major / E Minor (1 ♯)"), value: Conductor.G_Major_E_Minor },
+                        { text: qsTr("D Major / B Minor (2 ♯)"), value: Conductor.D_Major_B_Minor },
+                        { text: qsTr("A Major / F♯ Minor (3 ♯)"), value: Conductor.A_Major_F_Sharp_Minor },
+                        { text: qsTr("E Major / C♯ Minor (4 ♯)"), value: Conductor.E_Major_C_Sharp_Minor },
+                        { text: qsTr("B Major / G♯ Minor (5 ♯)"), value: Conductor.B_Major_G_Sharp_Minor },
+                        { text: qsTr("F♯ Major / D♯ Minor (6 ♯)"), value: Conductor.F_Sharp_Major_D_Sharp_Minor },
+                        { text: qsTr("C♯ Major / A♯ Minor (7 ♯)"), value: Conductor.C_Sharp_Major_A_Sharp_Minor }
+                    ]
+                    delegate: Action {
+                        required property var modelData
+                        text: modelData.text
+                        checkable: true
+                        checked: Conductor.keySignatureOverride === modelData.value
+                        onTriggered: Conductor.setKeySignatureOverride(modelData.value)
+                    }
+                    onObjectAdded: (index, object) => sharpsMenu.insertAction(index, object)
+                    onObjectRemoved: (index, object) => sharpsMenu.removeAction(object)
+                }
+            }
+            CustomMenu {
+                id: flatsMenu
+                title: qsTr("&Flats (♭)")
+                enabled: Conductor.hasScore
+                Instantiator {
+                    model: [
+                        { text: qsTr("F Major / D Minor (1 ♭)"), value: Conductor.F_Major_D_Minor },
+                        { text: qsTr("B♭ Major / G Minor (2 ♭)"), value: Conductor.B_Flat_Major_G_Minor },
+                        { text: qsTr("E♭ Major / C Minor (3 ♭)"), value: Conductor.E_Flat_Major_C_Minor },
+                        { text: qsTr("A♭ Major / F Minor (4 ♭)"), value: Conductor.A_Flat_Major_F_Minor },
+                        { text: qsTr("D♭ Major / B♭ Minor (5 ♭)"), value: Conductor.D_Flat_Major_B_Flat_Minor },
+                        { text: qsTr("G♭ Major / E♭ Minor (6 ♭)"), value: Conductor.G_Flat_Major_E_Flat_Minor },
+                        { text: qsTr("C♭ Major / A♭ Minor (7 ♭)"), value: Conductor.C_Flat_Major_A_Flat_Minor }
+                    ]
+                    delegate: Action {
+                        required property var modelData
+                        text: modelData.text
+                        checkable: true
+                        checked: Conductor.keySignatureOverride === modelData.value
+                        onTriggered: Conductor.setKeySignatureOverride(modelData.value)
+                    }
+                    onObjectAdded: (index, object) => flatsMenu.insertAction(index, object)
+                    onObjectRemoved: (index, object) => flatsMenu.removeAction(object)
+                }
+            }
+        }
+        CustomMenu {
             title: qsTr("&Options")
             Action {
                 id: toggleHarpsichordAction

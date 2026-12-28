@@ -109,7 +109,7 @@ Flow {
         rowSpacing: 2
         rows: 2
         Label {
-            text: qsTr("Key: %1%2").arg(Conductor.transposeOffset > 0 ? "+" : "").arg(Conductor.transposeOffset)
+            text: qsTr("Transpose: %1%2").arg(Conductor.transposeOffset > 0 ? "+" : "").arg(Conductor.transposeOffset)
         }
         RowLayout {
             ToolButton {

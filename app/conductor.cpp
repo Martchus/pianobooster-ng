@@ -31,6 +31,9 @@
 #include "engraving/dom/staff.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/utils.h"
+#include "engraving/editing/editenharmonicspelling.h"
+#include "engraving/editing/editkeysig.h"
+#include "engraving/editing/transaction/transaction.h"
 #include "engraving/style/style.h"
 
 namespace PianoBooster {
@@ -453,6 +456,11 @@ int Conductor::transposeOffset() const
     return m_transposeOffset;
 }
 
+int Conductor::keySignatureOverride() const
+{
+    return m_keySignatureOverride;
+}
+
 QList<int> Conductor::expectedNotes() const
 {
     auto result = QList<int>();
@@ -662,6 +670,9 @@ bool Conductor::openFilePath(const QString &filePath)
 
     m_rating.reset();
     m_transposeOffset = 0;
+    m_appliedTransposeOffset = 0;
+    m_keySignatureOverride = AutoKeySignature;
+    m_appliedKeyOverride = AutoKeySignature;
     clearWrongNotes();
     updateAvailableInstruments();
     auto *part = currentPart();
@@ -681,6 +692,7 @@ bool Conductor::openFilePath(const QString &filePath)
     Q_EMIT scoreChanged();
     Q_EMIT expectedNoteChanged();
     Q_EMIT transposeOffsetChanged();
+    Q_EMIT keySignatureOverrideChanged();
     const auto canonicalPath = fileInfo.canonicalFilePath();
     Q_EMIT fileOpened(canonicalPath.isEmpty() ? fileInfo.absoluteFilePath() : canonicalPath);
     return true;
@@ -763,19 +775,23 @@ constexpr auto intervalForSemitones(int semitones)
 } // namespace
 
 /*!
- * \brief Transposes the score to the given target offset in semitones relative to the original score.
- * \details Transposition is always performed relative to the unmodified base score by undoing any active
- * transposition first. This avoids accumulating enharmonic spelling drift from repeated incremental
- * shifts and guarantees that returning to offset 0 completely restores the score as initially loaded.
- * \param targetOffset Target transposition in semitones (-12 to +12).
- * \return True if the transposition was successful or already matched the target.
+ * \brief Applies key signature override and pitch transposition non-destructively to the score.
+ * \details Both transformations are managed relative to the unmodified base score by selectively undoing
+ * previous transactions before applying new settings. This ensures complete reversibility and prevents
+ * accumulated enharmonic spelling errors.
+ * \param targetKeyOverride Key signature override (-7 to +7, or AutoKeySignature to use score default).
+ * \param targetTransposeOffset Pitch transposition in semitones (-12 to +12).
+ * \return True if the transformations succeeded or already matched the targets.
  */
-bool Conductor::setTransposeOffset(int targetOffset)
+bool Conductor::applyTransformations(int targetKeyOverride, int targetTransposeOffset)
 {
-    if (targetOffset < -12 || targetOffset > 12) {
+    if (targetTransposeOffset < -12 || targetTransposeOffset > 12) {
         return false;
     }
-    if (targetOffset == m_transposeOffset) {
+    if (targetKeyOverride != AutoKeySignature && (targetKeyOverride < -7 || targetKeyOverride > 7)) {
+        return false;
+    }
+    if (targetKeyOverride == m_keySignatureOverride && targetTransposeOffset == m_transposeOffset) {
         return true;
     }
 
@@ -786,24 +802,67 @@ bool Conductor::setTransposeOffset(int targetOffset)
 
     auto notation = session->currentNotation();
     auto interaction = notation->interaction();
-    if (!interaction) {
+    auto *score = currentScore();
+    if (!interaction || !score) {
         return false;
     }
 
     clearWrongNotes();
 
-    // Revert previous transposition back to the pristine base score
-    if (m_transposeOffset != 0) {
+    // Revert active transformations in reverse order
+    if (m_appliedTransposeOffset != 0) {
         interaction->undo();
         interaction->clearSelection();
+        m_appliedTransposeOffset = 0;
     }
 
-    // Apply new transposition from the base score if target is non-zero
-    if (targetOffset != 0) {
+    if (m_appliedKeyOverride != AutoKeySignature && m_appliedKeyOverride != targetKeyOverride) {
+        interaction->undo();
+        interaction->clearSelection();
+        m_appliedKeyOverride = AutoKeySignature;
+    }
+
+    // Apply key signature override if requested and not already applied
+    if (targetKeyOverride != AutoKeySignature && m_appliedKeyOverride == AutoKeySignature) {
+        score->startCmd(muse::TranslatableString("undoableAction", "Key signature override"));
+        auto *tx = score->transactionManager()->currentTransaction();
+        if (tx) {
+            // Remove any mid-score key signatures
+            auto toRemove = std::vector<mu::engraving::KeySig *>();
+            for (auto *seg = score->firstSegment(mu::engraving::SegmentType::KeySig); seg; seg = seg->next1(mu::engraving::SegmentType::KeySig)) {
+                if (seg->tick().isNotZero()) {
+                    for (auto s = mu::engraving::staff_idx_t(0); s < score->nstaves(); ++s) {
+                        auto *ks = mu::engraving::toKeySig(seg->element(s * mu::engraving::VOICES));
+                        if (ks) {
+                            toRemove.push_back(ks);
+                        }
+                    }
+                }
+            }
+            for (auto *ks : toRemove) {
+                score->undoRemoveElement(ks);
+            }
+
+            // Set key signature at tick 0 for all staves
+            auto ke = mu::engraving::KeySigEvent();
+            ke.setKey(mu::engraving::Key(targetKeyOverride));
+            for (auto *s : score->staves()) {
+                mu::engraving::EditKeySig::undoChangeKeySig(*tx, score, s, mu::engraving::Fraction(0, 1), ke);
+            }
+
+            // Respell notes according to the new key signature
+            mu::engraving::EditEnharmonicSpelling::spell(score);
+        }
+        score->endCmd();
+        m_appliedKeyOverride = targetKeyOverride;
+    }
+
+    // Apply transposition from the base (or key-overridden) score
+    if (targetTransposeOffset != 0) {
         auto options = mu::notation::TransposeOptions();
         options.mode = mu::notation::TransposeMode::BY_INTERVAL;
-        options.direction = targetOffset > 0 ? mu::notation::TransposeDirection::UP : mu::notation::TransposeDirection::DOWN;
-        options.interval = intervalForSemitones(std::abs(targetOffset));
+        options.direction = targetTransposeOffset > 0 ? mu::notation::TransposeDirection::UP : mu::notation::TransposeDirection::DOWN;
+        options.interval = intervalForSemitones(std::abs(targetTransposeOffset));
         options.needTransposeKeys = true;
         options.needTransposeChordNames = true;
         options.needTransposeDoubleSharpsFlats = false;
@@ -814,24 +873,27 @@ bool Conductor::setTransposeOffset(int targetOffset)
 
         if (!transposed) {
             m_transposeOffset = 0;
+            m_appliedTransposeOffset = 0;
             parseScoreChords(false);
             applyPlaybackNoteFiltering();
             updateStaffStyling();
-
             if (notation->masterNotation()) {
                 auto playback = notation->masterNotation()->playback();
                 if (playback) {
                     playback->reload();
                 }
             }
-
             Q_EMIT transposeOffsetChanged();
             Q_EMIT expectedNoteChanged();
             return false;
         }
+        m_appliedTransposeOffset = targetTransposeOffset;
     }
 
-    m_transposeOffset = targetOffset;
+    const auto keyChanged = (m_keySignatureOverride != targetKeyOverride);
+    const auto transposeChanged = (m_transposeOffset != targetTransposeOffset);
+    m_keySignatureOverride = targetKeyOverride;
+    m_transposeOffset = targetTransposeOffset;
 
     parseScoreChords(false);
     applyPlaybackNoteFiltering();
@@ -844,9 +906,29 @@ bool Conductor::setTransposeOffset(int targetOffset)
         }
     }
 
-    Q_EMIT transposeOffsetChanged();
+    if (transposeChanged) {
+        Q_EMIT transposeOffsetChanged();
+    }
+    if (keyChanged) {
+        Q_EMIT keySignatureOverrideChanged();
+    }
     Q_EMIT expectedNoteChanged();
     return true;
+}
+
+bool Conductor::setTransposeOffset(int targetOffset)
+{
+    return applyTransformations(m_keySignatureOverride, targetOffset);
+}
+
+bool Conductor::setKeySignatureOverride(int targetKey)
+{
+    return applyTransformations(targetKey, m_transposeOffset);
+}
+
+void Conductor::resetKeySignatureOverride()
+{
+    setKeySignatureOverride(AutoKeySignature);
 }
 
 void Conductor::transposeUp()

@@ -223,7 +223,7 @@ Drawer {
                     Layout.fillWidth: true
                     spacing: 4
                     Label {
-                        text: qsTr("Key: %1%2").arg(Conductor.transposeOffset > 0 ? "+" : "").arg(Conductor.transposeOffset)
+                        text: qsTr("Transpose (Pitch): %1%2").arg(Conductor.transposeOffset > 0 ? "+" : "").arg(Conductor.transposeOffset)
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -248,6 +248,49 @@ Drawer {
                             enabled: Conductor.hasScore && Conductor.transposeOffset !== 0
                             onClicked: Conductor.resetTranspose()
                         }
+                    }
+                }
+
+                // Key Signature Override
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Label {
+                        text: qsTr("Key Signature Override (Notation only):")
+                    }
+                    ComboBox {
+                        id: keySigCombo
+                        Layout.fillWidth: true
+                        enabled: Conductor.hasScore
+                        textRole: "text"
+                        valueRole: "value"
+                        model: [
+                            { text: qsTr("Default (from score)"), value: Conductor.AutoKeySignature },
+                            { text: qsTr("C maj / A min (0)"), value: Conductor.C_Major_A_Minor },
+                            { text: qsTr("G maj / E min (1 ♯)"), value: Conductor.G_Major_E_Minor },
+                            { text: qsTr("D maj / B min (2 ♯)"), value: Conductor.D_Major_B_Minor },
+                            { text: qsTr("A maj / F♯ min (3 ♯)"), value: Conductor.A_Major_F_Sharp_Minor },
+                            { text: qsTr("E maj / C♯ min (4 ♯)"), value: Conductor.E_Major_C_Sharp_Minor },
+                            { text: qsTr("B maj / G♯ min (5 ♯)"), value: Conductor.B_Major_G_Sharp_Minor },
+                            { text: qsTr("F♯ maj / D♯ min (6 ♯)"), value: Conductor.F_Sharp_Major_D_Sharp_Minor },
+                            { text: qsTr("C♯ maj / A♯ min (7 ♯)"), value: Conductor.C_Sharp_Major_A_Sharp_Minor },
+                            { text: qsTr("F maj / D min (1 ♭)"), value: Conductor.F_Major_D_Minor },
+                            { text: qsTr("B♭ maj / G min (2 ♭)"), value: Conductor.B_Flat_Major_G_Minor },
+                            { text: qsTr("E♭ maj / C min (3 ♭)"), value: Conductor.E_Flat_Major_C_Minor },
+                            { text: qsTr("A♭ maj / F min (4 ♭)"), value: Conductor.A_Flat_Major_F_Minor },
+                            { text: qsTr("D♭ maj / B♭ min (5 ♭)"), value: Conductor.D_Flat_Major_B_Flat_Minor },
+                            { text: qsTr("G♭ maj / E♭ min (6 ♭)"), value: Conductor.G_Flat_Major_E_Flat_Minor },
+                            { text: qsTr("C♭ maj / A♭ min (7 ♭)"), value: Conductor.C_Flat_Major_A_Flat_Minor }
+                        ]
+                        currentIndex: {
+                            for (let i = 0; i < model.length; ++i) {
+                                if (model[i].value === Conductor.keySignatureOverride) {
+                                    return i
+                                }
+                            }
+                            return 0
+                        }
+                        onActivated: (index) => Conductor.setKeySignatureOverride(model[index].value)
                     }
                 }
 

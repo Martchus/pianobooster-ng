@@ -71,6 +71,7 @@ class Conductor : public QObject, public muse::async::Asyncable, public muse::Co
     Q_PROPERTY(int followYouTolerance READ followYouTolerance WRITE setFollowYouTolerance NOTIFY followYouToleranceChanged)
     Q_PROPERTY(QString followYouToleranceDescription READ followYouToleranceDescription NOTIFY followYouToleranceChanged)
     Q_PROPERTY(int transposeOffset READ transposeOffset WRITE setTransposeOffset NOTIFY transposeOffsetChanged)
+    Q_PROPERTY(int keySignatureOverride READ keySignatureOverride WRITE setKeySignatureOverride NOTIFY keySignatureOverrideChanged)
     Q_PROPERTY(int currentExpectedNote READ currentExpectedNote NOTIFY expectedNoteChanged)
     Q_PROPERTY(QList<int> expectedNotes READ expectedNotes NOTIFY expectedNoteChanged)
     Q_PROPERTY(QString currentChordName READ currentChordName NOTIFY expectedNoteChanged)
@@ -87,6 +88,26 @@ public:
 
     enum ViewMode { PageMode = 0, LineMode = 1 };
     Q_ENUM(ViewMode)
+
+    enum KeySignatureOverride {
+        AutoKeySignature = -100,
+        C_Major_A_Minor = 0,
+        G_Major_E_Minor = 1,
+        D_Major_B_Minor = 2,
+        A_Major_F_Sharp_Minor = 3,
+        E_Major_C_Sharp_Minor = 4,
+        B_Major_G_Sharp_Minor = 5,
+        F_Sharp_Major_D_Sharp_Minor = 6,
+        C_Sharp_Major_A_Sharp_Minor = 7,
+        F_Major_D_Minor = -1,
+        B_Flat_Major_G_Minor = -2,
+        E_Flat_Major_C_Minor = -3,
+        A_Flat_Major_F_Minor = -4,
+        D_Flat_Major_B_Flat_Minor = -5,
+        G_Flat_Major_E_Flat_Minor = -6,
+        C_Flat_Major_A_Flat_Minor = -7
+    };
+    Q_ENUM(KeySignatureOverride)
 
     explicit Conductor(const muse::modularity::ContextPtr &iocCtx, QObject *parent = nullptr);
     ~Conductor() override;
@@ -133,6 +154,9 @@ public Q_SLOTS:
     void transposeDown();
     void resetTranspose();
     bool setTransposeOffset(int targetOffset);
+    int keySignatureOverride() const;
+    bool setKeySignatureOverride(int key);
+    void resetKeySignatureOverride();
     void onNotePlayed(int pitch, int velocity);
     void onNoteReleased(int pitch);
     void clearWrongNotes();
@@ -150,6 +174,7 @@ Q_SIGNALS:
     void tempoMultiplierChanged();
     void followYouToleranceChanged();
     void transposeOffsetChanged();
+    void keySignatureOverrideChanged();
     void expectedNoteChanged();
     void practiceRangeChanged();
     void noteMatched(int pitch, bool correct);
@@ -170,6 +195,7 @@ private:
         bool completed = false;
     };
 
+    bool applyTransformations(int targetKeyOverride, int targetTransposeOffset);
     void parseScoreChords(bool resetRating = true);
     void applyPlaybackNoteFiltering();
     bool shouldPlayNoteOnStaff(int staffIndex) const;
@@ -202,6 +228,9 @@ private:
     int m_currentInstrumentIndex;
     ViewMode m_viewMode;
     int m_transposeOffset;
+    int m_keySignatureOverride = AutoKeySignature;
+    int m_appliedKeyOverride = AutoKeySignature;
+    int m_appliedTransposeOffset = 0;
     QString m_scoreTitle;
     std::vector<PracticeChord> m_practiceChords;
     FollowYouTracker m_followYou;
