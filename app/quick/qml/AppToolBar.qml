@@ -98,7 +98,7 @@ ToolBar {
             ToolTip.text: text
             onClicked: extraActionsMenu.open()
 
-            Menu {
+            CustomMenu {
                 id: extraActionsMenu
                 Instantiator {
                     model: appToolBar.currentExtraActions

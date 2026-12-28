@@ -64,7 +64,7 @@ Drawer {
                 enabled: Settings.recentFiles.length > 0
                 onClicked: recentFilesMenu.open()
 
-                Menu {
+                CustomMenu {
                     id: recentFilesMenu
                     Instantiator {
                         model: Settings.recentFiles

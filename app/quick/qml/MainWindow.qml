@@ -25,7 +25,7 @@ ApplicationWindow {
     }
 
     menuBar: MenuBar {
-        Menu {
+        CustomMenu {
             title: qsTr("&File")
             Action {
                 text: qsTr("&Open...")
@@ -33,7 +33,7 @@ ApplicationWindow {
                 shortcut: StandardKey.Open
                 onTriggered: openFileDialog.open()
             }
-            Menu {
+            CustomMenu {
                 id: recentMenu
                 title: qsTr("&Recent")
                 icon.name: "document-open-recent-symbolic"
@@ -59,7 +59,7 @@ ApplicationWindow {
                 }
             }
         }
-        Menu {
+        CustomMenu {
             title: qsTr("&View")
             Action {
                 id: toggleKeyboardAction
@@ -84,7 +84,7 @@ ApplicationWindow {
                 onTriggered: Settings.showUiSettingsDialog()
             }
         }
-        Menu {
+        CustomMenu {
             title: qsTr("&Options")
             Action {
                 id: toggleHarpsichordAction
@@ -94,7 +94,7 @@ ApplicationWindow {
                 onTriggered: MidiManager.harpsichordFeedbackEnabled = !MidiManager.harpsichordFeedbackEnabled
             }
         }
-        Menu {
+        CustomMenu {
             title: qsTr("?")
             Action {
                 text: qsTr("&About")
