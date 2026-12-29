@@ -240,20 +240,19 @@ endif ()
 
 if (USE_RTMIDI_BACKEND)
     target_compile_definitions(${META_TARGET_NAME} PRIVATE USE_RTMIDI_BACKEND)
+    include(3rdPartyFunctions)
+    use_pkg_config_module(PKG_CONFIG_MODULES "rtmidi" TARGET_NAME RtMidi::RtMidi VISIBILITY PRIVATE)
+    target_link_libraries(${META_TARGET_NAME} PRIVATE RtMidi::RtMidi)
+
+    # ensure we link against needed Android platform libraries (as those are not covered by pkg-config)
     if (ANDROID)
-        # Android AMidi backend requirements: Android SDK level 29+ (Android 10+); Java helper class
-        # `com.yellowlab.rtmidi.MidiDeviceOpenedListener` (from rtmidi's contrib/java) must be bundled into the APK to handle
-        # asynchronous MIDI device opening; `com.yellowlab.rtmidi.RtMidiUsbPermission` (from rtmidi's contrib/java) can
-        # optionally be bundled to request USB permissions and obtain device descriptors / proper port names.
         find_library(AMIDI_LIBRARY amidi REQUIRED)
         find_library(LOG_LIBRARY log REQUIRED)
         find_library(DL_LIBRARY dl REQUIRED)
         find_library(RTMIDI_LIBRARY rtmidi REQUIRED)
-        target_link_libraries(${META_TARGET_NAME} PRIVATE ${RTMIDI_LIBRARY} ${AMIDI_LIBRARY} ${LOG_LIBRARY} ${DL_LIBRARY})
-    else ()
-        include(3rdPartyFunctions)
-        use_pkg_config_module(PKG_CONFIG_MODULES "rtmidi" TARGET_NAME RtMidi::RtMidi VISIBILITY PRIVATE)
-        target_link_libraries(${META_TARGET_NAME} PRIVATE RtMidi::RtMidi)
+        target_link_libraries(${META_TARGET_NAME} PRIVATE ${AMIDI_LIBRARY} ${LOG_LIBRARY} ${DL_LIBRARY})
+        # note: Our Android packaging of RtMIDI includes the required Java code and makes sure that androiddeployqt
+        # bundles it automatically.
     endif ()
 endif ()
 
