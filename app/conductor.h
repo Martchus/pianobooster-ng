@@ -147,6 +147,7 @@ public Q_SLOTS:
     bool openFile(const QUrl &fileUrl);
     bool openFilePath(const QString &filePath);
     bool reloadFile();
+    void reloadPlayback();
     void play();
     void pause();
     void stop();

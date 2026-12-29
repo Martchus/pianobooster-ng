@@ -698,6 +698,21 @@ bool Conductor::reloadFile()
     return m_filePath.isEmpty() ? false : openFilePath(m_filePath);
 }
 
+/*!
+ * \brief Reloads active playback channels and instruments (e.g. after changing soundfonts).
+ */
+void Conductor::reloadPlayback()
+{
+    auto session = ioc()->resolve<mu::project::IProjectSession>("project");
+    if (!session || !session->currentNotation() || !session->currentNotation()->masterNotation()) {
+        return;
+    }
+    auto playback = session->currentNotation()->masterNotation()->playback();
+    if (playback) {
+        playback->reload();
+    }
+}
+
 void Conductor::play()
 {
     auto playback = ioc()->resolve<mu::playback::IPlaybackController>("playback");

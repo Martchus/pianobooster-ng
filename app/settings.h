@@ -39,6 +39,9 @@ class Settings : public QObject {
     Q_PROPERTY(bool darkModeEnabled READ isDarkModeEnabled WRITE setDarkModeEnabled NOTIFY darkModeEnabledChanged)
     Q_PROPERTY(QString soundFontError READ soundFontError NOTIFY soundFontErrorChanged)
     Q_PROPERTY(bool hasSoundFontError READ hasSoundFontError NOTIFY soundFontErrorChanged)
+    Q_PROPERTY(QString soundFontPath READ soundFontPath WRITE setSoundFontPath NOTIFY soundFontPathChanged)
+    Q_PROPERTY(QString effectiveSoundFontPath READ effectiveSoundFontPath NOTIFY effectiveSoundFontPathChanged)
+    Q_PROPERTY(QStringList availableSoundFonts READ availableSoundFonts NOTIFY availableSoundFontsChanged)
 
 public:
 #ifdef GUI_QTWIDGETS
@@ -62,6 +65,11 @@ public:
     const QString &soundFontError() const;
     bool hasSoundFontError() const;
     void setSoundFontError(const QString &error);
+    const QString &soundFontPath() const;
+    void setSoundFontPath(const QString &path);
+    const QString &effectiveSoundFontPath() const;
+    const QStringList &availableSoundFonts() const;
+    void applySoundFont();
 
 public Q_SLOTS:
     void restore();
@@ -72,6 +80,8 @@ public Q_SLOTS:
     void showUiSettingsDialog();
     void applyDarkmodeChange(const QPalette &palette);
     void applyDarkmodeChange(bool isDarkColorSchemeEnabled, bool isDarkPaletteEnabled);
+    void setSoundFontFromFile(const QUrl &fileUrl);
+    void refreshSoundFonts();
 
 Q_SIGNALS:
     void keyboardVisibleChanged();
@@ -81,6 +91,9 @@ Q_SIGNALS:
     void darkModeEnabledChanged(bool darkModeEnabled);
     void soundFontErrorChanged();
     void soundFontError(const QString &errorMessage);
+    void soundFontPathChanged();
+    void effectiveSoundFontPathChanged();
+    void availableSoundFontsChanged();
     void retranslate();
 
 protected:
@@ -95,6 +108,9 @@ private:
     QTimer m_saveTimer;
     QString m_errorMessage;
     QString m_soundFontError;
+    QString m_soundFontPath;
+    QString m_effectiveSoundFontPath;
+    QStringList m_availableSoundFonts;
     QStringList m_recentFiles;
     bool m_keyboardVisible = true;
     bool m_restoring = false;

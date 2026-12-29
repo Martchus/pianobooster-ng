@@ -322,6 +322,57 @@ ApplicationWindow {
                 checked: MidiManager.harpsichordFeedbackEnabled
                 onTriggered: MidiManager.harpsichordFeedbackEnabled = !MidiManager.harpsichordFeedbackEnabled
             }
+            CustomMenu {
+                id: soundFontMenu
+                title: qsTr("&SoundFont")
+                icon.name: "audio-speakers-symbolic"
+                ActionGroup {
+                    id: soundFontGroup
+                    exclusive: true
+                }
+                Action {
+                    ActionGroup.group: soundFontGroup
+                    text: qsTr("&Default (Auto-detect)")
+                    checkable: true
+                    checked: Settings.soundFontPath.length === 0
+                    onTriggered: Settings.soundFontPath = ""
+                }
+                MenuSeparator {
+                    visible: Settings.availableSoundFonts.length > 0
+                }
+                CustomMenu {
+                    id: availableSoundFontsMenu
+                    title: qsTr("&Discovered SoundFonts")
+                    visible: Settings.availableSoundFonts.length > 0
+                    Instantiator {
+                        model: Settings.availableSoundFonts
+                        delegate: Action {
+                            required property string modelData
+                            ActionGroup.group: soundFontGroup
+                            text: {
+                                const fileName = modelData.split("/").pop()
+                                return `${fileName} (${modelData})`.replace(/&/g, "&&")
+                            }
+                            checkable: true
+                            checked: Settings.soundFontPath === modelData
+                            onTriggered: Settings.soundFontPath = modelData
+                        }
+                        onObjectAdded: (index, object) => availableSoundFontsMenu.insertAction(index, object)
+                        onObjectRemoved: (index, object) => availableSoundFontsMenu.removeAction(object)
+                    }
+                }
+                MenuSeparator {}
+                Action {
+                    text: qsTr("&Choose Custom SoundFont…")
+                    icon.name: "document-open-symbolic"
+                    onTriggered: soundFontFileDialog.open()
+                }
+                Action {
+                    text: qsTr("&Refresh SoundFonts")
+                    icon.name: "view-refresh-symbolic"
+                    onTriggered: Settings.refreshSoundFonts()
+                }
+            }
             MenuSeparator {}
             Item {
                 implicitWidth: Math.max(toleranceLayout.implicitWidth + 24, 220)
@@ -369,6 +420,18 @@ ApplicationWindow {
             qsTr("All files (*)")
         ]
         onAccepted: Conductor.openFile(openFileDialog.selectedFile)
+    }
+
+    FileDialog {
+        id: soundFontFileDialog
+        title: qsTr("Select SoundFont file")
+        nameFilters: [
+            qsTr("SoundFont files (*.sf2 *.sf3)"),
+            qsTr("SoundFont 2 files (*.sf2)"),
+            qsTr("SoundFont 3 files (*.sf3)"),
+            qsTr("All files (*)")
+        ]
+        onAccepted: Settings.setSoundFontFromFile(soundFontFileDialog.selectedFile)
     }
 
     AboutDialog {

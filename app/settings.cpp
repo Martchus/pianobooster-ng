@@ -2,6 +2,9 @@
 #include "conductor.h"
 #include "helpers.h"
 #include "midimanager.h"
+#include "soundfonthelper.h"
+
+#include "audio/main/isoundfontcontroller.h"
 
 #include "resources/config.h"
 #include "resources/qtconfig.h"
@@ -14,6 +17,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QUrl>
 #ifdef GUI_QTWIDGETS
 #include <QMessageBox>
 #include <qtutilities/settingsdialog/qtsettings.h>
@@ -37,6 +41,7 @@ Settings::Settings(Conductor *conductor, MidiManager *midiManager, std::unique_p
     : QObject(parent)
     , m_conductor(conductor)
     , m_midiManager(midiManager)
+    , m_availableSoundFonts(discoverSoundFonts())
     , m_qtSettings(std::move(qtSettings))
 {
     if (auto *const app = QCoreApplication::instance()) {
@@ -53,6 +58,7 @@ Settings::Settings(Conductor *conductor, MidiManager *midiManager, QObject *pare
     : QObject(parent)
     , m_conductor(conductor)
     , m_midiManager(midiManager)
+    , m_availableSoundFonts(discoverSoundFonts())
 {
 #endif
     m_saveTimer.setSingleShot(true);
@@ -169,6 +175,106 @@ void Settings::setSoundFontError(const QString &error)
     Q_EMIT soundFontErrorChanged();
     if (!m_soundFontError.isEmpty()) {
         Q_EMIT soundFontError(m_soundFontError);
+    }
+}
+
+/*!
+ * \brief Returns the user-configured SoundFont path, or empty for automatic default.
+ */
+const QString &Settings::soundFontPath() const
+{
+    return m_soundFontPath;
+}
+
+/*!
+ * \brief Sets the user-configured SoundFont path and applies it.
+ */
+void Settings::setSoundFontPath(const QString &path)
+{
+    if (m_soundFontPath == path) {
+        return;
+    }
+    m_soundFontPath = path;
+    Q_EMIT soundFontPathChanged();
+    scheduleSave();
+    applySoundFont();
+}
+
+/*!
+ * \brief Sets the user-configured SoundFont path from a local file \a fileUrl.
+ */
+void Settings::setSoundFontFromFile(const QUrl &fileUrl)
+{
+    const auto localPath = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString();
+    setSoundFontPath(localPath);
+}
+
+/*!
+ * \brief Returns the currently active SoundFont file path.
+ */
+const QString &Settings::effectiveSoundFontPath() const
+{
+    return m_effectiveSoundFontPath;
+}
+
+/*!
+ * \brief Returns the list of discovered SoundFont files.
+ */
+const QStringList &Settings::availableSoundFonts() const
+{
+    return m_availableSoundFonts;
+}
+
+/*!
+ * \brief Re-scans search paths for available SoundFont files.
+ */
+void Settings::refreshSoundFonts()
+{
+    const auto soundFonts = discoverSoundFonts();
+    if (m_availableSoundFonts != soundFonts) {
+        m_availableSoundFonts = soundFonts;
+        Q_EMIT availableSoundFontsChanged();
+    }
+    applySoundFont();
+}
+
+/*!
+ * \brief Applies the configured or automatically discovered SoundFont to the audio synthesizer.
+ */
+void Settings::applySoundFont()
+{
+    auto sfc = muse::modularity::globalIoc()->resolve<muse::audio::ISoundFontController>("audio");
+    if (!sfc) {
+        return;
+    }
+
+    if (!m_soundFontPath.isEmpty() && !QFileInfo::exists(m_soundFontPath)) {
+        const auto msg = tr("Configured SoundFont file does not exist: %1").arg(m_soundFontPath);
+        setSoundFontError(msg);
+        return;
+    }
+
+    const auto soundFont = findDefaultSoundFont(m_soundFontPath);
+    if (!soundFont.isEmpty()) {
+        auto uri = muse::audio::synth::SoundFontUri::fromLocalFile(soundFont.toStdString());
+        sfc->loadSoundFont(uri);
+        setSoundFontError(QString());
+        if (m_effectiveSoundFontPath != soundFont) {
+            m_effectiveSoundFontPath = soundFont;
+            Q_EMIT effectiveSoundFontPathChanged();
+        }
+        if (m_conductor) {
+            m_conductor->reloadPlayback();
+        }
+    } else {
+        const auto msg = tr("No SoundFont file (*.sf2 or *.sf3) found. "
+                            "Audio output through the internal synthesizer will be disabled. "
+                            "You can still use external MIDI output or configure a SoundFont.");
+        setSoundFontError(msg);
+        if (!m_effectiveSoundFontPath.isEmpty()) {
+            m_effectiveSoundFontPath.clear();
+            Q_EMIT effectiveSoundFontPathChanged();
+        }
     }
 }
 
@@ -353,6 +459,15 @@ void Settings::restore()
     settings.endGroup();
     Q_EMIT recentFilesChanged();
 
+    // Audio / SoundFont settings
+    settings.beginGroup(QStringLiteral("audio"));
+    if (settings.contains(QStringLiteral("soundFontPath"))) {
+        m_soundFontPath = settings.value(QStringLiteral("soundFontPath")).toString();
+        Q_EMIT soundFontPathChanged();
+    }
+    applySoundFont();
+    settings.endGroup();
+
     m_restoring = false;
     handleSettingsError(settings);
 }
@@ -402,6 +517,11 @@ void Settings::save()
     // Recent files
     settings.beginGroup(QStringLiteral("files"));
     settings.setValue(QStringLiteral("recentFiles"), m_recentFiles);
+    settings.endGroup();
+
+    // Audio / SoundFont settings
+    settings.beginGroup(QStringLiteral("audio"));
+    settings.setValue(QStringLiteral("soundFontPath"), m_soundFontPath);
     settings.endGroup();
 
 #ifdef GUI_QTWIDGETS
