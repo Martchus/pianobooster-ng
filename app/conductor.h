@@ -184,6 +184,8 @@ Q_SIGNALS:
     void wrongNotePlayed(int pitch, int velocity);
     void wrongNoteReleased(int pitch);
     void allWrongNotesStopped();
+    void openFileError(const QString &filePath, const QString &errorMessage);
+    void conductorError(const QString &errorMessage);
 
 private:
     struct PracticeChord {

@@ -637,13 +637,13 @@ bool Conductor::openFilePath(const QString &filePath)
     auto creator = muse::modularity::globalIoc()->resolve<mu::project::IProjectCreator>("project");
     auto session = ioc()->resolve<mu::project::IProjectSession>("project");
     if (!creator || !session) {
-        qWarning() << "IProjectCreator or IProjectSession could not be resolved.";
+        Q_EMIT openFileError(filePath, QStringLiteral("IProjectCreator or IProjectSession could not be resolved."));
         return false;
     }
 
     auto project = creator->newProject(iocContext());
     if (!project) {
-        qWarning() << "Failed to instantiate new project.";
+        Q_EMIT openFileError(filePath, QStringLiteral("Failed to instantiate new project."));
         return false;
     }
 
@@ -652,7 +652,7 @@ bool Conductor::openFilePath(const QString &filePath)
     params.forceMode = true;
     auto ret = project->load(stdPath, params);
     if (!ret) {
-        qWarning() << "Failed to load score file:" << filePath << "Error:" << QString::fromStdString(ret.toString());
+        Q_EMIT openFileError(filePath, QString::fromStdString(ret.text()));
         return false;
     }
 

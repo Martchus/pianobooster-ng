@@ -6,7 +6,7 @@ import PianoBooster
 
 CustomDialog {
     id: settingsErrorDialog
-    title: qsTr("Settings Error")
+    title: qsTr("Error")
     standardButtons: Dialog.Ok
     implicitWidth: 480
 
@@ -16,15 +16,32 @@ CustomDialog {
         wrapMode: Text.WordWrap
     }
 
-    function show(msg) {
-        settingsErrorLabel.text = msg
-        open()
+    function show(title, msg) {
+        if (visible) {
+            if (settingsErrorDialog.title !== title) {
+                settingsErrorDialog.title = qsTr("Errors")
+            }
+            settingsErrorDialog.text += "\n\n" + msg
+        } else {
+            settingsErrorDialog.title = title
+            settingsErrorLabel.text = msg
+            open()
+        }
     }
 
     Connections {
         target: Settings
         function onSettingsError(errorMessage) {
-            settingsErrorDialog.show(errorMessage)
+            settingsErrorDialog.show(qsTr("Settings Error"), errorMessage)
+        }
+    }
+    Connections {
+        target: Conductor
+        function onOpenFileError(filePath, errorMessage) {
+            settingsErrorDialog.show(qsTr("File Error"), qsTr("Unable to open \"%1\": %2").arg(filePath, errorMessage))
+        }
+        function onConductorError(errorMessage) {
+            settingsErrorDialog.show(qsTr("Conductor Error"), errorMessage)
         }
     }
 
