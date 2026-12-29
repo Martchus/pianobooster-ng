@@ -539,26 +539,22 @@ QRectF Conductor::currentChordLogicalRect() const
 
     const auto &chord = m_practiceChords[activeIdx];
     if (chord.notePtrs.empty()) {
-        qDebug() << "currentChordLogicalRect: chord.notePtrs empty";
         return QRectF();
     }
 
     auto *note = chord.notePtrs.front();
     if (!note || !note->chord()) {
-        qDebug() << "currentChordLogicalRect: note or note->chord is null";
         return QRectF();
     }
 
     auto *ch = note->chord();
     auto *measure = ch->measure();
     if (!measure || !measure->system()) {
-        qDebug() << "currentChordLogicalRect: measure or system is null";
         return QRectF();
     }
 
     auto *score = currentScore();
     if (!score) {
-        qDebug() << "currentChordLogicalRect: score is null";
         return QRectF();
     }
 
@@ -583,8 +579,6 @@ QRectF Conductor::currentChordLogicalRect() const
     auto y = topY;
     auto w = 0.4 * spatium;
     auto h = std::max(bottomY - topY, 10.0);
-
-    qDebug() << "currentChordLogicalRect:" << x << y << w << h;
     return QRectF(x, y, std::max(w, 2.0), h);
 }
 
