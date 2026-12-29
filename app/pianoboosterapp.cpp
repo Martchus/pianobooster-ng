@@ -263,8 +263,18 @@ void PianoBoosterApp::registerSoundFonts()
     if (!soundFont.isEmpty()) {
         auto uri = muse::audio::synth::SoundFontUri::fromLocalFile(soundFont.toStdString());
         sfc->addSoundFont(uri);
+        if (m_settings) {
+            m_settings->setSoundFontError(QString());
+        }
         LOGI() << "Registered sound font: " << soundFont.toStdString();
     } else {
+        const auto msg = QCoreApplication::translate("PianoBooster",
+            "No SoundFont file (*.sf2 or *.sf3) found. "
+            "Audio output through the internal synthesizer will be disabled. "
+            "You can still use external MIDI output or configure a SoundFont.");
+        if (m_settings) {
+            m_settings->setSoundFontError(msg);
+        }
         LOGE() << "Unable to find a sound font.";
     }
 }

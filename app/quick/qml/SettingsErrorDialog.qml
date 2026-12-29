@@ -34,6 +34,9 @@ CustomDialog {
         function onSettingsError(errorMessage) {
             settingsErrorDialog.show(qsTr("Settings Error"), errorMessage)
         }
+        function onSoundFontError(errorMessage) {
+            settingsErrorDialog.show(qsTr("SoundFont Error"), errorMessage)
+        }
     }
     Connections {
         target: Conductor
@@ -47,7 +50,10 @@ CustomDialog {
 
     Component.onCompleted: {
         if (Settings.hasError) {
-            settingsErrorDialog.show(Settings.errorMessage)
+            settingsErrorDialog.show(qsTr("Settings Error"), Settings.errorMessage)
+        }
+        if (Settings.hasSoundFontError) {
+            settingsErrorDialog.show(qsTr("SoundFont Error"), Settings.soundFontError)
         }
     }
 }

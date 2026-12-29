@@ -142,6 +142,37 @@ bool Settings::hasError() const
 }
 
 /*!
+ * \brief Returns the current SoundFont error message, if any.
+ */
+const QString &Settings::soundFontError() const
+{
+    return m_soundFontError;
+}
+
+/*!
+ * \brief Returns whether a SoundFont error occurred.
+ */
+bool Settings::hasSoundFontError() const
+{
+    return !m_soundFontError.isEmpty();
+}
+
+/*!
+ * \brief Sets or clears the current SoundFont error message.
+ */
+void Settings::setSoundFontError(const QString &error)
+{
+    if (m_soundFontError == error) {
+        return;
+    }
+    m_soundFontError = error;
+    Q_EMIT soundFontErrorChanged();
+    if (!m_soundFontError.isEmpty()) {
+        Q_EMIT soundFontError(m_soundFontError);
+    }
+}
+
+/*!
  * \brief Returns whether UI settings are supported.
  */
 bool Settings::isUiSettingsSupported() const

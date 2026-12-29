@@ -37,6 +37,8 @@ class Settings : public QObject {
     Q_PROPERTY(bool hasError READ hasError NOTIFY errorMessageChanged)
     Q_PROPERTY(bool uiSettingsSupported READ isUiSettingsSupported CONSTANT)
     Q_PROPERTY(bool darkModeEnabled READ isDarkModeEnabled WRITE setDarkModeEnabled NOTIFY darkModeEnabledChanged)
+    Q_PROPERTY(QString soundFontError READ soundFontError NOTIFY soundFontErrorChanged)
+    Q_PROPERTY(bool hasSoundFontError READ hasSoundFontError NOTIFY soundFontErrorChanged)
 
 public:
 #ifdef GUI_QTWIDGETS
@@ -57,6 +59,9 @@ public:
     bool isUiSettingsSupported() const;
     bool isDarkModeEnabled() const;
     void setDarkModeEnabled(bool darkModeEnabled);
+    const QString &soundFontError() const;
+    bool hasSoundFontError() const;
+    void setSoundFontError(const QString &error);
 
 public Q_SLOTS:
     void restore();
@@ -74,6 +79,8 @@ Q_SIGNALS:
     void errorMessageChanged();
     void settingsError(const QString &errorMessage);
     void darkModeEnabledChanged(bool darkModeEnabled);
+    void soundFontErrorChanged();
+    void soundFontError(const QString &errorMessage);
     void retranslate();
 
 protected:
@@ -87,6 +94,7 @@ private:
     QQmlEngine *m_engine = nullptr;
     QTimer m_saveTimer;
     QString m_errorMessage;
+    QString m_soundFontError;
     QStringList m_recentFiles;
     bool m_keyboardVisible = true;
     bool m_restoring = false;
