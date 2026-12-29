@@ -197,7 +197,7 @@ void PianoBoosterApp::doStartupScenario(const muse::modularity::ContextPtr &ctxI
     // Fallback response for unhandled interactive requests
     auto provider = muse::modularity::ioc(ctxId)->resolve<muse::interactive::IInteractiveProvider>("interactive");
     if (provider) {
-        provider->openRequested().onReceive(this, [this](muse::interactive::QmlLaunchData *data) {
+        provider->openRequested().onReceive(this, [](muse::interactive::QmlLaunchData *data) {
             if (data) {
                 auto ret = QVariantMap();
                 ret[QStringLiteral("errcode")] = 0;
