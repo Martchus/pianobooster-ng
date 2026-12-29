@@ -695,7 +695,21 @@ bool Conductor::openFilePath(const QString &filePath)
 
 bool Conductor::reloadFile()
 {
-    return m_filePath.isEmpty() ? false : openFilePath(m_filePath);
+    if (m_filePath.isEmpty()) {
+        return false;
+    }
+    const auto prevTranspose = m_transposeOffset;
+    const auto prevKey = m_keySignatureOverride;
+    const auto ret = openFilePath(m_filePath);
+    if (ret) {
+        if (prevTranspose != 0) {
+            setTransposeOffset(prevTranspose);
+        }
+        if (prevKey != AutoKeySignature) {
+            setKeySignatureOverride(prevKey);
+        }
+    }
+    return ret;
 }
 
 /*!

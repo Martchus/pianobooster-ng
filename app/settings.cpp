@@ -79,6 +79,22 @@ Settings::Settings(Conductor *conductor, MidiManager *midiManager, QObject *pare
         connect(m_midiManager, &MidiManager::outputVelocityGainChanged, this, &Settings::scheduleSave);
         connect(m_midiManager, &MidiManager::harpsichordFeedbackEnabledChanged, this, &Settings::scheduleSave);
     }
+
+    auto sfc = muse::modularity::globalIoc()->resolve<muse::audio::ISoundFontController>("audio");
+    if (sfc) {
+        sfc->soundFontsLoaded().onNotify(this, [this]() {
+            if (m_conductor && m_conductor->hasScore()) {
+                const auto wasPlaying = m_conductor->isPlaying();
+                if (wasPlaying) {
+                    m_conductor->stop();
+                }
+                m_conductor->reloadFile();
+                if (wasPlaying) {
+                    m_conductor->play();
+                }
+            }
+        });
+    }
 }
 
 /*!
@@ -262,9 +278,6 @@ void Settings::applySoundFont()
         if (m_effectiveSoundFontPath != soundFont) {
             m_effectiveSoundFontPath = soundFont;
             Q_EMIT effectiveSoundFontPathChanged();
-        }
-        if (m_conductor) {
-            m_conductor->reloadPlayback();
         }
     } else {
         const auto msg = tr("No SoundFont file (*.sf2 or *.sf3) found. "

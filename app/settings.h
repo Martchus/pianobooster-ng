@@ -22,12 +22,14 @@ class SettingsDialog;
 } // namespace QtUtilities
 #endif
 
+#include "global/async/asyncable.h"
+
 namespace PianoBooster {
 
 class Conductor;
 class MidiManager;
 
-class Settings : public QObject {
+class Settings : public QObject, public muse::async::Asyncable {
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON

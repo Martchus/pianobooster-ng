@@ -89,35 +89,16 @@ QStringList defaultSoundFontSearchDirectories()
 }
 
 /*!
- * \brief Discovers all available SoundFont files (*.sf3 and *.sf2) in search directories.
+ * \brief Discovers compatible SoundFont files (MS Basic.sf3) in search directories.
  *
- * Files are ranked with well-known default General MIDI soundfonts preferred within each directory.
+ * MuseScore's playback profiles and instrument presets require MS Basic.sf3 for proper mapping;
+ * generic SoundFonts often lack compatible presets and trigger incorrect instruments.
  */
 QStringList discoverSoundFonts()
 {
-    static const auto preferredNames = QStringList{
+    static const auto targetFileNames = QStringList{
         QStringLiteral("MS Basic.sf3"),
-        QStringLiteral("FluidR3Mono_GM.sf3"),
-        QStringLiteral("FluidR3_GM.sf3"),
-        QStringLiteral("FluidR3_GM.sf2"),
-        QStringLiteral("default.sf2"),
-        QStringLiteral("default.sf3"),
-        QStringLiteral("GeneralUser GS.sf2"),
-        QStringLiteral("TimGM6mb.sf2"),
-        QStringLiteral("FluidR3_GS.sf2"),
-    };
-
-    auto rankFile = [](const QFileInfo &info) -> qsizetype {
-        const auto fileName = info.fileName();
-        const auto idx = preferredNames.indexOf(fileName);
-        if (idx >= 0) {
-            return idx;
-        }
-        const auto suffix = info.suffix().toLower();
-        if (suffix == QStringLiteral("sf3")) {
-            return 100;
-        }
-        return 200;
+        QStringLiteral("MS_Basic.sf3"),
     };
 
     auto discovered = QStringList();
@@ -126,17 +107,7 @@ QStringList discoverSoundFonts()
     const auto searchDirs = defaultSoundFontSearchDirectories();
     for (const auto &dirPath : searchDirs) {
         const auto dir = QDir(dirPath);
-        auto entries = dir.entryInfoList(
-            QStringList{ QStringLiteral("*.sf3"), QStringLiteral("*.sf2") }, QDir::Files | QDir::Readable, QDir::Name | QDir::IgnoreCase);
-
-        std::stable_sort(entries.begin(), entries.end(), [&](const QFileInfo &a, const QFileInfo &b) {
-            const auto rankA = rankFile(a);
-            const auto rankB = rankFile(b);
-            if (rankA != rankB) {
-                return rankA < rankB;
-            }
-            return a.fileName().localeAwareCompare(b.fileName()) < 0;
-        });
+        const auto entries = dir.entryInfoList(targetFileNames, QDir::Files | QDir::Readable, QDir::Name | QDir::IgnoreCase);
 
         for (const auto &info : entries) {
             const auto canonical = info.canonicalFilePath();
