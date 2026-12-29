@@ -25,7 +25,8 @@ set(HEADER_FILES
     alsaworkaround.h
     pianoboosterpaintview.h
     settings.h
-    activitynotifier.h)
+    activitynotifier.h
+    soundfonthelper.h)
 set(SRC_FILES
     main.cpp
     pianoboosterapp.cpp
@@ -37,7 +38,8 @@ set(SRC_FILES
     alsaworkaround.cpp
     pianoboosterpaintview.cpp
     settings.cpp
-    activitynotifier.cpp)
+    activitynotifier.cpp
+    soundfonthelper.cpp)
 
 option(USE_RTMIDI_BACKEND "Use RtMidi backend for MIDI input/output" ${ANDROID})
 if (USE_RTMIDI_BACKEND)

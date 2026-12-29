@@ -2,6 +2,7 @@
 #include "activitynotifier.h"
 #include "appinfo.h"
 #include "helpers.h"
+#include "soundfonthelper.h"
 
 #ifdef GUI_QTWIDGETS
 #include <qtutilities/settingsdialog/qtsettings.h>
@@ -258,26 +259,12 @@ void PianoBoosterApp::registerSoundFonts()
         return;
     }
 
-    // Try finding soundfonts from various known paths
-    const auto searchPaths = QStringList{
-#ifdef PIANOBOOSTER_SOURCE_DIR
-        QStringLiteral(PIANOBOOSTER_SOURCE_DIR "/MuseScore/share/sound/MS Basic.sf3"),
-        QStringLiteral(PIANOBOOSTER_SOURCE_DIR "/MuseScore/share/sound/FluidR3Mono_GM.sf3"),
-#endif
-        QCoreApplication::applicationDirPath() + QStringLiteral("/../MuseScore/share/sound/MS Basic.sf3"),
-        QCoreApplication::applicationDirPath() + QStringLiteral("/share/sound/MS Basic.sf3"),
-    };
-
-    auto foundSoundFont = false;
-    for (const auto &path : searchPaths) {
-        if (QFile::exists(path)) {
-            auto uri = muse::audio::synth::SoundFontUri::fromLocalFile(path.toStdString());
-            sfc->addSoundFont(uri);
-            foundSoundFont = true;
-            break;
-        }
-    }
-    if (!foundSoundFont) {
+    const auto soundFont = findDefaultSoundFont();
+    if (!soundFont.isEmpty()) {
+        auto uri = muse::audio::synth::SoundFontUri::fromLocalFile(soundFont.toStdString());
+        sfc->addSoundFont(uri);
+        LOGI() << "Registered sound font: " << soundFont.toStdString();
+    } else {
         LOGE() << "Unable to find a sound font.";
     }
 }
