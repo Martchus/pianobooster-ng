@@ -250,8 +250,8 @@ if (USE_RTMIDI_BACKEND)
         find_library(DL_LIBRARY dl REQUIRED)
         find_library(RTMIDI_LIBRARY rtmidi REQUIRED)
         target_link_libraries(${META_TARGET_NAME} PRIVATE ${AMIDI_LIBRARY} ${LOG_LIBRARY} ${DL_LIBRARY})
-        # note: Our Android packaging of RtMIDI includes the required Java code and makes sure that androiddeployqt
-        # bundles it automatically.
+        # note: Our Android packaging of RtMIDI includes the required Java code and makes sure that androiddeployqt bundles
+        # it automatically.
     endif ()
 endif ()
 
