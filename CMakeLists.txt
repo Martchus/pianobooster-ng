@@ -32,6 +32,14 @@ if (QT_MAJOR_VERSION EQUAL 5)
     option(MUE_COMPILE_QT5_COMPAT "Build with Qt5" ON)
 endif ()
 
+# allow using non-default configuration-suffix/package-namespace
+set(CONFIGURATION_PACKAGE_SUFFIX "" CACHE STRING "sets the suffix for find_package() calls to packages configured via c++utilities")
+set(CONFIGURATION_PACKAGE_SUFFIX_QTUTILITIES "${CONFIGURATION_PACKAGE_SUFFIX}" CACHE STRING "sets the suffix for qtutilities")
+set(PACKAGE_NAMESPACE "" CACHE STRING "sets the prefix for find_package() calls to packages configured via c++utilities")
+if (PACKAGE_NAMESPACE)
+    set(PACKAGE_NAMESPACE_PREFIX "${PACKAGE_NAMESPACE}-")
+endif ()
+
 # do not use unity build by default (currently leads to compilation errors)
 option(MUSE_COMPILE_USE_UNITY "Use unity build" OFF)
 
