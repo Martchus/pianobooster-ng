@@ -975,7 +975,9 @@ void Conductor::onNotePlayed(int pitch, int velocity)
         if (elapsed <= std::chrono::milliseconds(100)) {
             auto it = std::find(m_lastCompletedPlayAlongChordPitches.begin(), m_lastCompletedPlayAlongChordPitches.end(), pitch);
             if (it != m_lastCompletedPlayAlongChordPitches.end()) {
-                m_lastCompletedPlayAlongChordPitches.erase(it);
+                m_lastCompletedPlayAlongChordPitches.erase(
+                    std::remove(m_lastCompletedPlayAlongChordPitches.begin(), m_lastCompletedPlayAlongChordPitches.end(), pitch),
+                    m_lastCompletedPlayAlongChordPitches.end());
                 onNoteReleased(pitch);
                 return;
             }
@@ -1010,6 +1012,7 @@ void Conductor::onNotePlayed(int pitch, int velocity)
         return true;
     };
 
+    auto matchedCount = int(0);
     for (auto i = std::size_t(0); i < currentChord.pitches.size(); ++i) {
         if (!isNoteRequired(i)) {
             continue;
@@ -1021,13 +1024,13 @@ void Conductor::onNotePlayed(int pitch, int velocity)
             if (currentChord.notePtrs[i]) {
                 currentChord.notePtrs[i]->setColor(muse::draw::Color(40, 180, 40)); // Hit color (green)
             }
-            break;
+            ++matchedCount;
         }
     }
 
     if (matched) {
         onNoteReleased(pitch);
-        m_rating.addPlayedNotes(1);
+        m_rating.addPlayedNotes(matchedCount);
         m_rating.calculateAccuracy(true);
         Q_EMIT noteMatched(pitch, true);
 
@@ -1047,10 +1050,9 @@ void Conductor::onNotePlayed(int pitch, int velocity)
                     m_lastCompletedPlayAlongChordPitches.push_back(currentChord.pitches[i]);
                 }
             }
-            auto it = std::find(m_lastCompletedPlayAlongChordPitches.begin(), m_lastCompletedPlayAlongChordPitches.end(), pitch);
-            if (it != m_lastCompletedPlayAlongChordPitches.end()) {
-                m_lastCompletedPlayAlongChordPitches.erase(it);
-            }
+            m_lastCompletedPlayAlongChordPitches.erase(
+                std::remove(m_lastCompletedPlayAlongChordPitches.begin(), m_lastCompletedPlayAlongChordPitches.end(), pitch),
+                m_lastCompletedPlayAlongChordPitches.end());
             m_lastCompletedPlayAlongChordTime = std::chrono::steady_clock::now();
         }
         Q_EMIT expectedNoteChanged();
@@ -1097,12 +1099,18 @@ void Conductor::handleFollowYouNotePlayed(int pitch, int velocity)
     }
 
     onNoteReleased(pitch);
-    m_rating.addPlayedNotes(1);
+    const auto matchedCount = static_cast<int>(result.noteIndices.size());
+    m_rating.addPlayedNotes(matchedCount > 0 ? matchedCount : 1);
     m_rating.calculateAccuracy(false);
     if (result.chordIndex < m_practiceChords.size()) {
         auto &chord = m_practiceChords[result.chordIndex];
-        if (result.noteIndex < chord.notePtrs.size() && chord.notePtrs[result.noteIndex]) {
-            chord.notePtrs[result.noteIndex]->setColor(muse::draw::Color(40, 180, 40)); // Hit color (green)
+        for (auto noteIdx : result.noteIndices) {
+            if (noteIdx < chord.notePtrs.size() && chord.notePtrs[noteIdx]) {
+                chord.notePtrs[noteIdx]->setColor(muse::draw::Color(40, 180, 40)); // Hit color (green)
+            }
+            if (noteIdx < chord.matchedNotes.size()) {
+                chord.matchedNotes[noteIdx] = true;
+            }
         }
     }
     Q_EMIT noteMatched(pitch, true);

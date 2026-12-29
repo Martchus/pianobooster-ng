@@ -46,6 +46,7 @@ private Q_SLOTS:
     void testReplayAlreadyMatchedNoteInIncompleteChordIsNotRejected();
     void testReplayChordAsAWholeWithMissingNoteArrivingFirst();
     void testWrongNoteDuringChordRetryIsRejected();
+    void testUnisonNotesMatchedInSingleStrike();
 };
 
 void FollowYouTrackerTests::testWindowBoundaries_data()
@@ -364,6 +365,53 @@ void FollowYouTrackerTests::testWrongNoteDuringChordRetryIsRejected()
     const auto wrong = tracker.onNotePlayed(62, 1000, window);
     QVERIFY(!wrong.matched);
     QVERIFY(!wrong.alreadyMatched);
+}
+
+void FollowYouTrackerTests::testUnisonNotesMatchedInSingleStrike()
+{
+    // A unison chord where two voices share the same pitch should be fully satisfied by a single key strike
+    auto tracker = FollowYouTracker();
+    tracker.setChords({
+        makeChord(1000, { 64, 64 }, { 0, 0 }),
+        makeChord(2000, { 64, 64, 71 }, { 0, 1, 0 }),
+        makeChord(3000, { 72 }, { 0 }),
+    });
+    const auto window = makeWindow(100, 100);
+
+    // Expected notes must deduplicate unison pitches so the keyboard highlights only one key
+    QCOMPARE(tracker.expectedNotes(), std::vector<int>({ 64 }));
+
+    // Striking the pitch once must match both notes and complete the chord
+    const auto firstResult = tracker.onNotePlayed(64, 1000, window);
+    QVERIFY(firstResult.matched);
+    QVERIFY(!firstResult.alreadyMatched);
+    QVERIFY(firstResult.chordCompleted);
+    QCOMPARE(firstResult.noteIndices, std::vector<std::size_t>({ 0, 1 }));
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(1));
+
+    // For a chord with unison notes plus another pitch, striking the unison pitch must match both without completing the chord
+    QCOMPARE(tracker.expectedNotes(), (std::vector<int>{ 64, 71 }));
+    const auto secondResult = tracker.onNotePlayed(64, 2000, window);
+    QVERIFY(secondResult.matched);
+    QVERIFY(!secondResult.chordCompleted);
+    QCOMPARE(secondResult.noteIndices, (std::vector<std::size_t>{ 0, 1 }));
+    QCOMPARE(tracker.expectedNotes(), std::vector<int>({ 71 }));
+
+    // Replaying the unison pitch while the chord is incomplete should not be rejected as a wrong note
+    const auto replayResult = tracker.onNotePlayed(64, 2000, window);
+    QVERIFY(!replayResult.matched);
+    QVERIFY(replayResult.alreadyMatched);
+
+    // Playing the remaining pitch completes the chord
+    const auto thirdResult = tracker.onNotePlayed(71, 2000, window);
+    QVERIFY(thirdResult.matched);
+    QVERIFY(thirdResult.chordCompleted);
+    QCOMPARE(tracker.currentChordIndex(), std::size_t(2));
+
+    // Trailing unison input within the grace period should be accepted as already matched
+    const auto trailingResult = tracker.onNotePlayed(64, 2000, window);
+    QVERIFY(!trailingResult.matched);
+    QVERIFY(trailingResult.alreadyMatched);
 }
 
 QTEST_MAIN(FollowYouTrackerTests)

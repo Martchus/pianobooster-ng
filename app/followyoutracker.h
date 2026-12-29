@@ -47,6 +47,7 @@ public:
         bool resumePlayback = false;
         bool currentChordChanged = false;
         std::size_t chordIndex = 0;
+        std::vector<std::size_t> noteIndices;
         std::size_t noteIndex = 0;
     };
 
