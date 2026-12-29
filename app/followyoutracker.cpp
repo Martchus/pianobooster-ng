@@ -169,8 +169,7 @@ FollowYouTracker::NoteResult FollowYouTracker::onNotePlayed(int pitch, int tick,
             }
         }
         m_lastCompletedChordPitches.erase(
-            std::remove(m_lastCompletedChordPitches.begin(), m_lastCompletedChordPitches.end(), pitch),
-            m_lastCompletedChordPitches.end());
+            std::remove(m_lastCompletedChordPitches.begin(), m_lastCompletedChordPitches.end(), pitch), m_lastCompletedChordPitches.end());
         m_lastCompletedChordTime = std::chrono::steady_clock::now();
 
         const auto completedIndex = m_currentChordIndex;
@@ -198,8 +197,7 @@ bool FollowYouTracker::tryMatchTrailingChordNote(int pitch, NoteResult &result)
     }
 
     m_lastCompletedChordPitches.erase(
-        std::remove(m_lastCompletedChordPitches.begin(), m_lastCompletedChordPitches.end(), pitch),
-        m_lastCompletedChordPitches.end());
+        std::remove(m_lastCompletedChordPitches.begin(), m_lastCompletedChordPitches.end(), pitch), m_lastCompletedChordPitches.end());
     result.alreadyMatched = true;
     return true;
 }

@@ -292,10 +292,12 @@ endif ()
 if (BUILD_TESTING)
     use_qt_module(MODULE Test PREFIX "${QT_PACKAGE_PREFIX}" LIBRARIES_VARIABLE TEST_LIBS)
     qt_add_executable(ratingtests tests/ratingtests.cpp rating.cpp rating.h)
-    target_link_libraries(ratingtests PRIVATE ${META_ADDITIONAL_LINK_FLAGS} ${TEST_LIBS} ${PUBLIC_LIBRARIES} ${PRIVATE_LIBRARIES})
+    target_link_libraries(ratingtests PRIVATE ${META_ADDITIONAL_LINK_FLAGS} ${TEST_LIBS} ${PUBLIC_LIBRARIES}
+                                              ${PRIVATE_LIBRARIES})
     add_test(NAME ratingtests COMMAND ratingtests)
 
     qt_add_executable(followyoutrackertests tests/followyoutrackertests.cpp followyoutracker.cpp followyoutracker.h)
-    target_link_libraries(followyoutrackertests PRIVATE ${META_ADDITIONAL_LINK_FLAGS} ${TEST_LIBS} ${PUBLIC_LIBRARIES} ${PRIVATE_LIBRARIES})
+    target_link_libraries(followyoutrackertests PRIVATE ${META_ADDITIONAL_LINK_FLAGS} ${TEST_LIBS} ${PUBLIC_LIBRARIES}
+                                                        ${PRIVATE_LIBRARIES})
     add_test(NAME followyoutrackertests COMMAND followyoutrackertests)
 endif ()
