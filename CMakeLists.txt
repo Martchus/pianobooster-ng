@@ -16,21 +16,11 @@ set(META_RELEASE_DATE "2026-10-25")
 set(META_SOVERSION 1)
 set(META_ADD_DEFAULT_CPP_UNIT_TEST_APPLICATION OFF)
 set(NETWORK_INFORMATION_SUPPORT OFF)
+set(DEFAULT_QT_PACKAGE_PREFIX Qt6)
+set(DEFAULT_KF_PACKAGE_PREFIX KF6)
 
 project(${META_PROJECT_NAME})
 enable_testing()
-
-# determine Qt version based on the package prefix
-set(QT_PACKAGE_PREFIX
-    "Qt6"
-    CACHE STRING "specifies the prefix for Qt packages")
-set(QT_MAJOR_VERSION 5)
-if (QT_PACKAGE_PREFIX MATCHES ".*Qt([0-9]+).*")
-    set(QT_MAJOR_VERSION "${CMAKE_MATCH_1}")
-endif ()
-if (QT_MAJOR_VERSION EQUAL 5)
-    option(MUE_COMPILE_QT5_COMPAT "Build with Qt5" ON)
-endif ()
 
 # allow using non-default configuration-suffix/package-namespace
 set(CONFIGURATION_PACKAGE_SUFFIX "" CACHE STRING "sets the suffix for find_package() calls to packages configured via c++utilities")
@@ -38,6 +28,18 @@ set(CONFIGURATION_PACKAGE_SUFFIX_QTUTILITIES "${CONFIGURATION_PACKAGE_SUFFIX}" C
 set(PACKAGE_NAMESPACE "" CACHE STRING "sets the prefix for find_package() calls to packages configured via c++utilities")
 if (PACKAGE_NAMESPACE)
     set(PACKAGE_NAMESPACE_PREFIX "${PACKAGE_NAMESPACE}-")
+endif ()
+
+# determine Qt version based on the package prefix
+set(QT_UTILITIES_REQUIRED_VERSION 6.25.0)
+find_package(${PACKAGE_NAMESPACE_PREFIX}qtutilities${CONFIGURATION_PACKAGE_SUFFIX_QTUTILITIES}
+    ${QT_UTILITIES_REQUIRED_VERSION} REQUIRED)
+list(APPEND CMAKE_MODULE_PATH "${QT_UTILITIES_MODULE_DIRS}")
+include(QtPackagePrefix)
+
+# build MuseScore with Qt 5 if configured via package prefix (no actually supported)
+if (QT_MAJOR_VERSION EQUAL 5)
+    option(MUE_COMPILE_QT5_COMPAT "Build with Qt5" ON)
 endif ()
 
 # do not use unity build by default (currently leads to compilation errors)
