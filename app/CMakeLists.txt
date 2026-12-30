@@ -103,6 +103,9 @@ set(QT_UTILITIES_REQUIRED_VERSION 6.23.0)
 find_package(${PACKAGE_NAMESPACE_PREFIX}qtutilities${CONFIGURATION_PACKAGE_SUFFIX_QTUTILITIES}
              ${QT_UTILITIES_REQUIRED_VERSION} REQUIRED)
 use_qt_utilities()
+find_package(${PACKAGE_NAMESPACE_PREFIX}qtquickutilities${CONFIGURATION_PACKAGE_SUFFIX_QTUTILITIES}
+             ${REQUIRED_QTUTILITIES_VERSION} REQUIRED)
+use_qt_quick_utilities()
 
 # configure activity notifier
 option(ENABLE_ACTIVITY_NOTIFIER "Notify OS about user activity to prevent screen dimming/idle timeout on MIDI input" ON)
