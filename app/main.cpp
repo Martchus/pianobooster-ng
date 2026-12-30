@@ -8,6 +8,7 @@
 #include <c++utilities/io/ansiescapecodes.h>
 #include <c++utilities/misc/parseerror.h>
 
+#include <qtquickutilities/utils.h>
 #include <qtutilities/resources/qtconfigarguments.h>
 #include <qtutilities/resources/resources.h>
 
@@ -88,6 +89,7 @@ CPP_UTILITIES_MAIN_EXPORT int main(int argc, char *argv[])
     auto qapp = QtApplication(argc, const_cast<char **>(argv));
     qapp.setWindowIcon(QIcon(QStringLiteral(":/pianobooster/resources/pianobooster.svg")));
     QtUtilities::deletePipelineCacheIfNeeded();
+    QtUtilities::initQuick();
     QQuickWindow::setDefaultAlphaBuffer(true);
 
 #ifdef GUI_QTWIDGETS
