@@ -1,0 +1,4 @@
+[submodule "MuseScore"]
+	path = MuseScore
+	url = https://github.com/Martchus/MuseScore.git
+	branch = pianobooster
