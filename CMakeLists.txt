@@ -72,6 +72,7 @@ option(MUE_BUILD_APPSHELL_MODULE "Build appshell module" OFF)
 option(MUE_BUILD_APPSHELL_QML "Build appshell QML module" OFF)
 option(MUE_BUILD_APP "Build the main application" OFF)
 option(MUE_BUILD_IMPEXP_MNX_MODULE "Build importexport mnx module" OFF)
+option(MUE_BUILD_IMPEXP_AUDIOEXPORT_MODULE "Build importexport audio module" OFF)
 
 # add subdirectories
 add_subdirectory(MuseScore)
