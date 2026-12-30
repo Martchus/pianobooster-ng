@@ -57,6 +57,10 @@ option(MUE_INSTALL_SOUNDFONT "" ON)
 
 # disable features of MuseScore not needed by pianobooster by default
 option(MUSE_MODULE_AUDIO_EXPORT "Build audio export module" OFF)
+option(MUSE_MODULE_NETWORK "Build network module" OFF)
+option(MUSE_MODULE_NETWORK_API "Build network API module" OFF)
+option(MUSE_MODULE_NETWORK_QML "Build network QML module" OFF)
+option(MUSE_MODULE_NETWORK_TESTS "Build network tests module" OFF)
 option(MUSE_MODULE_CLOUD "Build cloud module" OFF)
 option(MUSE_MODULE_CLOUD_API "Build cloud API module" OFF)
 option(MUSE_MODULE_CLOUD_MUSESCORECOM "Build cloud MuseScore.com module" OFF)

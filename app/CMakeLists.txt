@@ -175,7 +175,6 @@ qt_add_resources(
     "${MUSESCORE_APP_CONFIG_DIR}/light.cfg"
     "${MUSESCORE_APP_CONFIG_DIR}/shortcuts.cfg"
     "${MUSESCORE_APP_CONFIG_DIR}/ui.cfg"
-    "${MUSESCORE_APP_CONFIG_DIR}/user_agent.cfg"
     "${MUSESCORE_APP_CONFIG_DIR}/data/shortcuts.xml"
     "${MUSESCORE_APP_CONFIG_DIR}/data/shortcuts_mac.xml"
     "${MUSESCORE_APP_CONFIG_DIR}/data/shortcuts_azerty.xml"
@@ -217,8 +216,6 @@ target_link_libraries(
             muse::interactive
             muse::languages
             muse::multiwindows
-            muse::network
-            muse::cloud
             braille
             braille_qml
             engraving

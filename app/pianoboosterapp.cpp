@@ -19,7 +19,6 @@
 #include "actions/actionsmodule.h"
 #include "audio/main/audiomodule.h"
 #include "audio/main/isoundfontcontroller.h"
-#include "cloud/cloudmodule.h"
 #include "draw/drawmodule.h"
 #include "interactive/interactivemodule.h"
 #include "languages/languagesmodule.h"
@@ -32,7 +31,6 @@
 #include "midiremote/midiremotemodule.h"
 #include "mpe/mpemodule.h"
 #include "multiwindows/multiwindowsmodule.h"
-#include "network/networkmodule.h"
 #include "rcommand/rcommandmodule.h"
 #include "rcontrol/rcontrolmodule.h"
 #include "shortcuts_v2/shortcutsmodule.h"
@@ -94,8 +92,6 @@ void PianoBoosterApp::initModules()
     addModule(new muse::interactive::InteractiveModule());
     addModule(new muse::languages::LanguagesModule());
     addModule(new muse::mi::MultiWindowsModule());
-    addModule(new muse::network::NetworkModule());
-    addModule(new muse::cloud::CloudModule());
 
     addModule(new mu::braille::BrailleModule());
     addModule(new mu::engraving::EngravingModule());
