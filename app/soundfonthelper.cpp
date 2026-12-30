@@ -1,4 +1,5 @@
 #include "soundfonthelper.h"
+#include "androidhelper.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -134,6 +135,88 @@ QString findDefaultSoundFont(const QString &configuredPath)
     }
     const auto soundFonts = discoverSoundFonts();
     return soundFonts.isEmpty() ? QString() : soundFonts.first();
+}
+
+/*!
+ * \brief Returns writable directories suitable for downloading and storing SoundFonts.
+ */
+QStringList availableStorageDirectories()
+{
+    auto result = QStringList();
+    auto seen = QSet<QString>();
+
+    auto addDir = [&](const QString &dirPath) {
+        if (!dirPath.isEmpty() && !seen.contains(dirPath)) {
+            seen.insert(dirPath);
+            result.append(dirPath);
+        }
+    };
+
+    if (AndroidHelper::isAvailable()) {
+        for (const auto &dir : AndroidHelper::getStorageDirectories()) {
+            addDir(dir);
+        }
+    }
+
+    const auto appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (!appData.isEmpty()) {
+        addDir(appData + QStringLiteral("/soundfonts"));
+        addDir(appData);
+    }
+
+    const auto genericData = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    if (!genericData.isEmpty()) {
+        addDir(genericData + QStringLiteral("/soundfonts"));
+    }
+
+    return result;
+}
+
+/*!
+ * \brief Deletes any installed SoundFonts in the app's writable storage directories.
+ * \return True if at least one file was deleted.
+ */
+bool deleteInstalledSoundFonts()
+{
+    static const auto targetNames = QStringList{
+        QStringLiteral("MS Basic.sf3"),
+        QStringLiteral("MS_Basic.sf3"),
+    };
+
+    auto deletedAny = false;
+    for (const auto &dirPath : availableStorageDirectories()) {
+        const auto dir = QDir(dirPath);
+        for (const auto &target : targetNames) {
+            const auto filePath = dir.filePath(target);
+            if (QFile::exists(filePath)) {
+                if (QFile::remove(filePath)) {
+                    deletedAny = true;
+                }
+            }
+        }
+    }
+    return deletedAny;
+}
+
+/*!
+ * \brief Checks if any SoundFont file is present in the app's writable storage directories.
+ */
+bool hasInstalledSoundFontsInStorageDirs()
+{
+    static const auto targetNames = QStringList{
+        QStringLiteral("MS Basic.sf3"),
+        QStringLiteral("MS_Basic.sf3"),
+    };
+
+    for (const auto &dirPath : availableStorageDirectories()) {
+        const auto dir = QDir(dirPath);
+        for (const auto &target : targetNames) {
+            if (QFile::exists(dir.filePath(target))) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 } // namespace PianoBooster

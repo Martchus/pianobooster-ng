@@ -1,4 +1,5 @@
 #include "settings.h"
+#include "androidhelper.h"
 #include "conductor.h"
 #include "helpers.h"
 #include "midimanager.h"
@@ -42,6 +43,7 @@ Settings::Settings(Conductor *conductor, MidiManager *midiManager, std::unique_p
     , m_conductor(conductor)
     , m_midiManager(midiManager)
     , m_availableSoundFonts(discoverSoundFonts())
+    , m_storageDirectories(availableStorageDirectories())
     , m_qtSettings(std::move(qtSettings))
 {
     if (auto *const app = QCoreApplication::instance()) {
@@ -59,6 +61,7 @@ Settings::Settings(Conductor *conductor, MidiManager *midiManager, QObject *pare
     , m_conductor(conductor)
     , m_midiManager(midiManager)
     , m_availableSoundFonts(discoverSoundFonts())
+    , m_storageDirectories(availableStorageDirectories())
 {
 #endif
     m_saveTimer.setSingleShot(true);
@@ -95,6 +98,9 @@ Settings::Settings(Conductor *conductor, MidiManager *midiManager, QObject *pare
             }
         });
     }
+
+    AndroidHelper::setDownloadCallback(
+        [this](const QString &path, bool success, const QString &error) { handleSoundFontDownloadCompleted(path, success, error); });
 }
 
 /*!
@@ -102,6 +108,7 @@ Settings::Settings(Conductor *conductor, MidiManager *midiManager, QObject *pare
  */
 Settings::~Settings()
 {
+    AndroidHelper::setDownloadCallback(nullptr);
 #ifdef GUI_QTWIDGETS
     m_settingsDlg.reset();
 #endif
@@ -251,7 +258,100 @@ void Settings::refreshSoundFonts()
         m_availableSoundFonts = soundFonts;
         Q_EMIT availableSoundFontsChanged();
     }
+    const auto dirs = availableStorageDirectories();
+    if (m_storageDirectories != dirs) {
+        m_storageDirectories = dirs;
+        Q_EMIT storageDirectoriesChanged();
+    }
+    Q_EMIT canDeleteInstalledSoundFontsChanged();
     applySoundFont();
+}
+
+/*!
+ * \brief Returns available writable storage directories for downloading/storing SoundFonts.
+ */
+QStringList Settings::storageDirectories() const
+{
+    return m_storageDirectories;
+}
+
+/*!
+ * \brief Returns whether installed SoundFont files can be deleted from writable storage directories.
+ */
+bool Settings::canDeleteInstalledSoundFonts() const
+{
+    return hasInstalledSoundFontsInStorageDirs();
+}
+
+/*!
+ * \brief Returns whether on-demand SoundFont downloading is supported on this platform.
+ */
+bool Settings::isDownloadSupported() const
+{
+    return AndroidHelper::isAvailable();
+}
+
+/*!
+ * \brief Returns whether a SoundFont download is currently in progress.
+ */
+bool Settings::isDownloading() const
+{
+    return m_isDownloading;
+}
+
+/*!
+ * \brief Initiates an on-demand download of MS Basic.sf3 into \a destinationDir.
+ */
+void Settings::downloadSoundFont(const QString &destinationDir)
+{
+    if (m_isDownloading) {
+        return;
+    }
+
+    const auto targetDir = destinationDir.isEmpty() ? (m_storageDirectories.isEmpty() ? QString() : m_storageDirectories.first()) : destinationDir;
+
+    if (targetDir.isEmpty()) {
+        setSoundFontError(tr("No storage directory available for SoundFont download."));
+        return;
+    }
+
+    static const auto downloadUrl = QStringLiteral("https://github.com/Martchus/MuseScore/raw/refs/heads/pianobooster/share/sound/MS%20Basic.sf3");
+
+    if (AndroidHelper::downloadSoundFont(downloadUrl, targetDir, QStringLiteral("MS Basic.sf3"))) {
+        m_isDownloading = true;
+        Q_EMIT isDownloadingChanged();
+    } else {
+        setSoundFontError(tr("Unable to start SoundFont download."));
+    }
+}
+
+/*!
+ * \brief Deletes any SoundFonts installed in writable storage directories.
+ */
+void Settings::deleteInstalledSoundFonts()
+{
+    if (PianoBooster::deleteInstalledSoundFonts()) {
+        refreshSoundFonts();
+        Q_EMIT canDeleteInstalledSoundFontsChanged();
+    }
+}
+
+/*!
+ * \brief Handles completion of a SoundFont download.
+ */
+void Settings::handleSoundFontDownloadCompleted(const QString &path, bool success, const QString &error)
+{
+    m_isDownloading = false;
+    Q_EMIT isDownloadingChanged();
+    Q_EMIT canDeleteInstalledSoundFontsChanged();
+
+    if (success) {
+        refreshSoundFonts();
+        setSoundFontPath(path);
+        setSoundFontError(QString());
+    } else {
+        setSoundFontError(tr("Failed to download SoundFont: %1").arg(error.isEmpty() ? tr("Unknown error") : error));
+    }
 }
 
 /*!

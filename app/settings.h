@@ -44,6 +44,10 @@ class Settings : public QObject, public muse::async::Asyncable {
     Q_PROPERTY(QString soundFontPath READ soundFontPath WRITE setSoundFontPath NOTIFY soundFontPathChanged)
     Q_PROPERTY(QString effectiveSoundFontPath READ effectiveSoundFontPath NOTIFY effectiveSoundFontPathChanged)
     Q_PROPERTY(QStringList availableSoundFonts READ availableSoundFonts NOTIFY availableSoundFontsChanged)
+    Q_PROPERTY(QStringList storageDirectories READ storageDirectories NOTIFY storageDirectoriesChanged)
+    Q_PROPERTY(bool canDeleteInstalledSoundFonts READ canDeleteInstalledSoundFonts NOTIFY canDeleteInstalledSoundFontsChanged)
+    Q_PROPERTY(bool isDownloadSupported READ isDownloadSupported CONSTANT)
+    Q_PROPERTY(bool isDownloading READ isDownloading NOTIFY isDownloadingChanged)
 
 public:
 #ifdef GUI_QTWIDGETS
@@ -71,7 +75,12 @@ public:
     void setSoundFontPath(const QString &path);
     const QString &effectiveSoundFontPath() const;
     const QStringList &availableSoundFonts() const;
+    QStringList storageDirectories() const;
+    bool canDeleteInstalledSoundFonts() const;
+    bool isDownloadSupported() const;
+    bool isDownloading() const;
     void applySoundFont();
+    void handleSoundFontDownloadCompleted(const QString &path, bool success, const QString &error);
 
 public Q_SLOTS:
     void restore();
@@ -84,6 +93,8 @@ public Q_SLOTS:
     void applyDarkmodeChange(bool isDarkColorSchemeEnabled, bool isDarkPaletteEnabled);
     void setSoundFontFromFile(const QUrl &fileUrl);
     void refreshSoundFonts();
+    void downloadSoundFont(const QString &destinationDir = QString());
+    void deleteInstalledSoundFonts();
 
 Q_SIGNALS:
     void keyboardVisibleChanged();
@@ -96,6 +107,9 @@ Q_SIGNALS:
     void soundFontPathChanged();
     void effectiveSoundFontPathChanged();
     void availableSoundFontsChanged();
+    void storageDirectoriesChanged();
+    void canDeleteInstalledSoundFontsChanged();
+    void isDownloadingChanged();
     void retranslate();
 
 protected:
@@ -113,7 +127,9 @@ private:
     QString m_soundFontPath;
     QString m_effectiveSoundFontPath;
     QStringList m_availableSoundFonts;
+    QStringList m_storageDirectories;
     QStringList m_recentFiles;
+    bool m_isDownloading = false;
     bool m_keyboardVisible = true;
     bool m_restoring = false;
     bool m_intermediateSaves = false;

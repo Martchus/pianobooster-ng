@@ -105,6 +105,74 @@ Page {
                 checked: MidiManager.harpsichordFeedbackEnabled
                 onToggled: MidiManager.harpsichordFeedbackEnabled = checked
             }
+
+            // SoundFont section
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Label {
+                    text: qsTr("SoundFont:")
+                    font.bold: true
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    text: Settings.effectiveSoundFontPath.length > 0
+                          ? Settings.effectiveSoundFontPath
+                          : qsTr("No SoundFont active")
+                    font.italic: Settings.effectiveSoundFontPath.length === 0
+                    wrapMode: Text.WrapAnywhere
+                }
+
+                Label {
+                    visible: Settings.hasSoundFontError
+                    text: Settings.soundFontError
+                    color: Material.color(Material.Red)
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+
+                Label {
+                    visible: Settings.isDownloadSupported && Settings.storageDirectories.length > 1
+                    text: qsTr("Download Location:")
+                }
+
+                ComboBox {
+                    id: storageDirCombo
+                    visible: Settings.isDownloadSupported && Settings.storageDirectories.length > 1
+                    Layout.fillWidth: true
+                    model: Settings.storageDirectories
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Button {
+                        Layout.fillWidth: true
+                        text: Settings.isDownloading
+                              ? qsTr("Downloading…")
+                              : qsTr("Download SoundFont")
+                        icon.name: "document-open-symbolic"
+                        enabled: Settings.isDownloadSupported && !Settings.isDownloading
+                        onClicked: {
+                            const dir = Settings.storageDirectories.length > 0
+                                ? Settings.storageDirectories[storageDirCombo.currentIndex]
+                                : ""
+                            Settings.downloadSoundFont(dir)
+                        }
+                    }
+
+                    Button {
+                        Layout.fillWidth: true
+                        text: qsTr("Delete SoundFont")
+                        icon.name: "edit-clear-symbolic"
+                        enabled: Settings.canDeleteInstalledSoundFonts
+                        onClicked: Settings.deleteInstalledSoundFonts()
+                    }
+                }
+            }
         }
     }
 }

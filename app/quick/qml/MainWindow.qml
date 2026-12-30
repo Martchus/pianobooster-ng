@@ -372,6 +372,12 @@ ApplicationWindow {
                     icon.name: "view-refresh-symbolic"
                     onTriggered: Settings.refreshSoundFonts()
                 }
+                Action {
+                    text: qsTr("Delete &Installed SoundFonts")
+                    icon.name: "edit-clear-symbolic"
+                    enabled: Settings.canDeleteInstalledSoundFonts
+                    onTriggered: Settings.deleteInstalledSoundFonts()
+                }
             }
             MenuSeparator {}
             Item {

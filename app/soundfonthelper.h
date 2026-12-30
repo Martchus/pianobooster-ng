@@ -9,6 +9,9 @@ namespace PianoBooster {
 QStringList defaultSoundFontSearchDirectories();
 QStringList discoverSoundFonts();
 QString findDefaultSoundFont(const QString &configuredPath = QString());
+QStringList availableStorageDirectories();
+bool deleteInstalledSoundFonts();
+bool hasInstalledSoundFontsInStorageDirs();
 
 } // namespace PianoBooster
 

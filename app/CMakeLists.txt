@@ -26,7 +26,8 @@ set(HEADER_FILES
     pianoboosterpaintview.h
     settings.h
     activitynotifier.h
-    soundfonthelper.h)
+    soundfonthelper.h
+    androidhelper.h)
 set(SRC_FILES
     main.cpp
     pianoboosterapp.cpp
@@ -39,7 +40,8 @@ set(SRC_FILES
     pianoboosterpaintview.cpp
     settings.cpp
     activitynotifier.cpp
-    soundfonthelper.cpp)
+    soundfonthelper.cpp
+    androidhelper.cpp)
 
 option(USE_RTMIDI_BACKEND "Use RtMidi backend for MIDI input/output" ${ANDROID})
 if (USE_RTMIDI_BACKEND)
@@ -249,6 +251,8 @@ if (USE_RTMIDI_BACKEND)
         target_link_libraries(${META_TARGET_NAME} PRIVATE ${AMIDI_LIBRARY} ${LOG_LIBRARY} ${DL_LIBRARY})
         # note: Our Android packaging of RtMIDI includes the required Java code and makes sure that androiddeployqt bundles
         # it automatically.
+        set(ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android")
+        set_target_properties(${META_TARGET_NAME} PROPERTIES QT_ANDROID_PACKAGE_SOURCE_DIR "${ANDROID_PACKAGE_SOURCE_DIR}")
     endif ()
 endif ()
 

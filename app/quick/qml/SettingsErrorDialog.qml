@@ -17,14 +17,17 @@ CustomDialog {
     }
 
     function show(title, msg) {
+        const fullMsg = title === qsTr("SoundFont Error")
+            ? `${msg}\n\n${qsTr("You can download or configure a SoundFont in the MIDI settings.")}`
+            : msg
         if (visible) {
             if (settingsErrorDialog.title !== title) {
                 settingsErrorDialog.title = qsTr("Errors")
             }
-            settingsErrorDialog.text += "\n\n" + msg
+            settingsErrorDialog.text += "\n\n" + fullMsg
         } else {
             settingsErrorDialog.title = title
-            settingsErrorLabel.text = msg
+            settingsErrorLabel.text = fullMsg
             open()
         }
     }
