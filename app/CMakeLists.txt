@@ -65,6 +65,8 @@ list(APPEND EXCLUDED_FILES ${QML_MAIN_FILES} ${QML_MAIN_FILES_DESKTOP} ${QML_MAI
 
 set(QML_MAIN_SOURCE_FILES pianoboosterpaintview.h pianoboosterpaintview.cpp)
 
+set(ICON_FILES resources/pianobooster.svg)
+
 # declare required icons; used when bundling icon themes
 set(REQUIRED_ICONS
     document-open-symbolic
@@ -126,6 +128,7 @@ qt_utilities_configure_qt_quick_controls("Material" "pianoboosterapp.cpp")
 include(QtConfig)
 include(WindowsResources)
 include(AppTarget)
+add_desktop_file()
 include(ShellCompletion)
 include(ConfigHeader)
 
