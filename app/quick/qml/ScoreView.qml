@@ -49,19 +49,11 @@ Item {
             target: Conductor
             function onScoreChanged() {
                 if (!Conductor.hasScore) return
-                if (Conductor.viewMode === 0) {
-                    paintView.zoomToPageWidth()
-                } else {
-                    paintView.centerOnLogicalRect(Conductor.currentChordLogicalRect)
-                }
+                paintView.zoomToPageWidth()
             }
             function onViewModeChanged() {
                 if (!Conductor.hasScore) return
-                if (Conductor.viewMode === 0) {
-                    paintView.zoomToPageWidth()
-                } else {
-                    paintView.centerOnLogicalRect(Conductor.currentChordLogicalRect)
-                }
+                paintView.zoomToPageWidth()
             }
             function onStopped() {
                 if (Conductor.viewMode === 1) {
