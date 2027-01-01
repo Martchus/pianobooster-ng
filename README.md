@@ -95,7 +95,7 @@ For further instructions, check out build instructions of
 
 ## Legal information
 ### Copyright notice and license
-Copyright © 2026 Marius Kittler
+Copyright © 2026-2027 Marius Kittler
 
 All code - unless stated otherwise in a comment on top of the file - is licensed
 under [GPL-2-or-later](LICENSE). This does *not* apply to code contained in Git
