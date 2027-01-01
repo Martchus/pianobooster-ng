@@ -65,7 +65,7 @@ list(APPEND EXCLUDED_FILES ${QML_MAIN_FILES} ${QML_MAIN_FILES_DESKTOP} ${QML_MAI
 
 set(QML_MAIN_SOURCE_FILES pianoboosterpaintview.h pianoboosterpaintview.cpp)
 
-set(ICON_FILES resources/pianobooster.svg)
+set(ICON_FILES resources/pianobooster-ng.svg)
 
 # declare required icons; used when bundling icon themes
 set(REQUIRED_ICONS
@@ -166,7 +166,7 @@ set(MUSESCORE_APP_CONFIG_DIR "${MUSESCORE_SRC_DIR}/src/app/configs")
 
 # MuseScore normally embeds these via its AppShell resources. Include them here so the theme palette and other configs are
 # available.
-qt_add_resources(${META_TARGET_NAME} "pianobooster_resources" PREFIX "/pianobooster" FILES "resources/pianobooster.svg")
+qt_add_resources(${META_TARGET_NAME} "pianobooster_resources" PREFIX "/pianobooster" FILES "resources/pianobooster-ng.svg")
 
 qt_add_resources(
     ${META_TARGET_NAME}

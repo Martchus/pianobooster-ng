@@ -21,7 +21,7 @@ CustomDialog {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: size
                 Layout.preferredHeight: size
-                source: "qrc:/pianobooster/resources/pianobooster.svg"
+                source: "qrc:/pianobooster/resources/pianobooster-ng.svg"
                 sourceSize.width: size
                 sourceSize.height: size
             }
