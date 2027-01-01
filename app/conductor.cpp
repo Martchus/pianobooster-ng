@@ -1281,10 +1281,7 @@ void Conductor::recordWrongNote(int pitch, std::size_t chordIdx)
 
     auto spatium = score->style().spatium();
     auto clef = staff->clef(mu::engraving::Fraction::fromTicks(chord.tick));
-    auto step = mu::engraving::absStep(pitch);
-    auto line = mu::engraving::relStep(step, clef);
 
-    auto canvasY = double(0.0);
     auto *refNote = static_cast<mu::engraving::Note *>(nullptr);
     for (auto i = std::size_t(0); i < chord.notePtrs.size(); ++i) {
         if (chord.staffIndices[i] == targetRStaff && chord.notePtrs[i]) {
@@ -1292,6 +1289,15 @@ void Conductor::recordWrongNote(int pitch, std::size_t chordIdx)
             break;
         }
     }
+
+    // Adjust for ottava or clef octave shifts so visual feedback aligns with written staff positions
+    const auto pitchOffset = refNote ? (refNote->ppitch() - refNote->epitch())
+                                     : staff->pitchOffset(mu::engraving::Fraction::fromTicks(chord.tick));
+    const auto writtenPitch = std::clamp(pitch - pitchOffset, 0, 127);
+    const auto step = mu::engraving::absStep(writtenPitch);
+    const auto line = mu::engraving::relStep(step, clef);
+
+    auto canvasY = double(0.0);
     if (refNote) {
         canvasY = refNote->canvasPos().y() + (line - refNote->line()) * spatium * 0.5;
     } else {
@@ -1491,7 +1497,7 @@ void Conductor::parseScoreChords(bool resetRating)
                             if (note->tieBack()) {
                                 continue;
                             }
-                            chordItem.pitches.push_back(note->pitch());
+                            chordItem.pitches.push_back(note->ppitch());
                             chordItem.staffIndices.push_back(static_cast<int>(rstaff));
                             chordItem.notePtrs.push_back(note);
                         }
