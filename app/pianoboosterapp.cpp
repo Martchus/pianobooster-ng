@@ -181,9 +181,10 @@ void PianoBoosterApp::doStartupScenario(const muse::modularity::ContextPtr &ctxI
         playbackConfig->setPlayNotesOnMidiInput(true);
     }
 
-    // Configure project migration so older scores open directly without modal prompts
+    // Configure project settings
     auto projectConfig = muse::modularity::globalIoc()->resolve<mu::project::IProjectConfiguration>("project");
     if (projectConfig) {
+        projectConfig->setAutoSaveEnabled(false);
         auto opt = mu::project::MigrationOptions();
         opt.isAskAgain = false;
         opt.isApplyMigration = false;
