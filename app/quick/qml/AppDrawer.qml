@@ -327,7 +327,7 @@ Drawer {
                             Layout.fillWidth: true
                             icon.name: "view-zoom-fit-width-symbolic"
                             text: qsTr("Fit Width")
-                            enabled: Conductor.hasScore
+                            enabled: appDrawer.scoreView?.canZoomToPageWidth ?? false
                             onClicked: appDrawer.scoreView?.zoomToPageWidth()
                         }
                     }

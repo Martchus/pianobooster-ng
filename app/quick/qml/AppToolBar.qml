@@ -78,7 +78,7 @@ ToolBar {
                 text: qsTr("Fit Width")
                 ToolTip.visible: hovered
                 ToolTip.text: text
-                enabled: Conductor.hasScore
+                enabled: appToolBar.drawer.scoreView?.canZoomToPageWidth ?? false
                 onClicked: appToolBar.drawer.scoreView?.zoomToPageWidth()
             }
 

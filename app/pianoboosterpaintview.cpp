@@ -1,10 +1,16 @@
 #include "pianoboosterpaintview.h"
 
+#include <cmath>
+
 #include <QMouseEvent>
 #include <QPainter>
 #include <QWheelEvent>
 
 #include "conductor.h"
+#include "engraving/dom/mscore.h"
+#include "engraving/style/styledef.h"
+#include "notation/inotationviewstate.h"
+#include "notation/types/zoomtype.h"
 #include "notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h"
 
 namespace PianoBooster {
@@ -14,6 +20,9 @@ PianoBoosterPaintView::PianoBoosterPaintView(QQuickItem *parent)
 {
     setReadonly(true);
     installEventFilter(this);
+
+    connect(this, &AbstractNotationPaintView::matrixChanged, this, &PianoBoosterPaintView::checkZoomAtPageWidthChanged);
+    connect(this, &QQuickItem::widthChanged, this, &PianoBoosterPaintView::checkZoomAtPageWidthChanged);
 }
 
 Conductor *PianoBoosterPaintView::practiceConductor() const
@@ -32,9 +41,48 @@ void PianoBoosterPaintView::setPracticeConductor(Conductor *conductor)
     m_conductor = conductor;
     if (m_conductor) {
         connect(m_conductor, &Conductor::wrongNotesChanged, this, [this]() { update(); });
+        connect(m_conductor, &Conductor::scoreChanged, this, &PianoBoosterPaintView::checkZoomAtPageWidthChanged);
     }
     Q_EMIT practiceConductorChanged();
+    checkZoomAtPageWidthChanged();
     update();
+}
+
+/*!
+ * \brief Checks whether the notation view is currently zoomed to fit page width.
+ */
+bool PianoBoosterPaintView::isZoomAtPageWidth() const
+{
+    if (!notation() || width() <= 0.0) {
+        return false;
+    }
+
+    if (notation()->viewState()->zoomType().val == mu::notation::ZoomType::PageWidth) {
+        return true;
+    }
+
+    auto style = notation()->style();
+    if (!style) {
+        return false;
+    }
+
+    auto pageWidth
+        = style->styleValue(mu::engraving::Sid::pageWidth).toDouble() * mu::engraving::DPI + 2 * mu::engraving::MScore::horizontalPageGapOdd;
+    if (pageWidth <= 0.0) {
+        return false;
+    }
+
+    auto targetScale = width() / pageWidth;
+    return std::abs(currentScaling() - targetScale) < 0.001;
+}
+
+void PianoBoosterPaintView::checkZoomAtPageWidthChanged()
+{
+    auto atPageWidth = isZoomAtPageWidth();
+    if (m_isZoomAtPageWidth != atPageWidth) {
+        m_isZoomAtPageWidth = atPageWidth;
+        Q_EMIT isZoomAtPageWidthChanged();
+    }
 }
 
 /*!
@@ -59,6 +107,7 @@ void PianoBoosterPaintView::zoomToPageWidth()
     } else {
         inputController()->zoomToPageWidth();
     }
+    checkZoomAtPageWidthChanged();
 }
 
 void PianoBoosterPaintView::zoomToWholePage()

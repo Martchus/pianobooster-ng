@@ -11,6 +11,8 @@ Item {
 
     property bool userScrolling: false
     readonly property alias notationView: paintView
+    readonly property bool isZoomAtPageWidth: paintView.isZoomAtPageWidth
+    readonly property bool canZoomToPageWidth: Conductor.hasScore && (Conductor.viewMode === 1 || !paintView.isZoomAtPageWidth)
 
     function zoomIn() {
         paintView.zoomIn()

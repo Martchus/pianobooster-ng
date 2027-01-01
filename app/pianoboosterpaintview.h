@@ -17,11 +17,15 @@ class PianoBoosterPaintView : public mu::notation::NotationPaintView {
     QML_ELEMENT
     Q_PROPERTY(PianoBooster::Conductor *practiceConductor READ practiceConductor WRITE setPracticeConductor NOTIFY practiceConductorChanged)
 
+    Q_PROPERTY(bool isZoomAtPageWidth READ isZoomAtPageWidth NOTIFY isZoomAtPageWidthChanged)
+
 public:
     explicit PianoBoosterPaintView(QQuickItem *parent = nullptr);
 
     Conductor *practiceConductor() const;
     void setPracticeConductor(Conductor *conductor);
+
+    bool isZoomAtPageWidth() const;
 
     Q_INVOKABLE void zoomToPageWidth();
     Q_INVOKABLE void zoomToWholePage();
@@ -38,6 +42,7 @@ public:
 Q_SIGNALS:
     void userScrolled();
     void practiceConductorChanged();
+    void isZoomAtPageWidthChanged();
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -45,8 +50,10 @@ protected:
 
 private:
     void paintWrongNoteIndicators(QPainter *qp);
+    void checkZoomAtPageWidthChanged();
 
     Conductor *m_conductor = nullptr;
+    bool m_isZoomAtPageWidth = false;
 };
 
 } // namespace PianoBooster

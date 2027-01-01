@@ -187,7 +187,7 @@ Flow {
                 text: qsTr("Fit Width")
                 ToolTip.visible: hovered
                 ToolTip.text: text
-                enabled: Conductor.hasScore
+                enabled: headerToolBarContent.scoreView?.canZoomToPageWidth ?? false
                 onClicked: headerToolBarContent.scoreView?.zoomToPageWidth()
             }
         }
