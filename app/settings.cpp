@@ -155,6 +155,27 @@ void Settings::setKeyboardVisible(bool visible)
 }
 
 /*!
+ * \brief Returns whether the accuracy / rating box is visible.
+ */
+bool Settings::isAccuracyBoxVisible() const
+{
+    return m_accuracyBoxVisible;
+}
+
+/*!
+ * \brief Sets whether the accuracy / rating box is visible.
+ */
+void Settings::setAccuracyBoxVisible(bool visible)
+{
+    if (m_accuracyBoxVisible == visible) {
+        return;
+    }
+    m_accuracyBoxVisible = visible;
+    Q_EMIT accuracyBoxVisibleChanged();
+    scheduleSave();
+}
+
+/*!
  * \brief Returns the last error message from loading or saving settings, if any.
  */
 const QString &Settings::errorMessage() const
@@ -529,6 +550,7 @@ void Settings::restore()
     // View settings
     settings.beginGroup(QStringLiteral("view"));
     setKeyboardVisible(settings.value(QStringLiteral("keyboardVisible"), true).toBool());
+    setAccuracyBoxVisible(settings.value(QStringLiteral("accuracyBoxVisible"), true).toBool());
     if (m_conductor && settings.contains(QStringLiteral("viewMode"))) {
         m_conductor->setViewMode(settings.value(QStringLiteral("viewMode"), m_conductor->viewMode()).toInt());
     }
@@ -602,6 +624,7 @@ void Settings::save()
     // View settings
     settings.beginGroup(QStringLiteral("view"));
     settings.setValue(QStringLiteral("keyboardVisible"), m_keyboardVisible);
+    settings.setValue(QStringLiteral("accuracyBoxVisible"), m_accuracyBoxVisible);
     if (m_conductor) {
         settings.setValue(QStringLiteral("viewMode"), m_conductor->viewMode());
     }

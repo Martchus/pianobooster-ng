@@ -237,7 +237,7 @@ Item {
         color: "#CC202020"
         border.color: "#40FFFFFF"
         border.width: 1
-        visible: Conductor.hasScore && Conductor.playMode !== 0
+        visible: Settings.accuracyBoxVisible && Conductor.hasScore && Conductor.playMode !== 0
 
         ColumnLayout {
             anchors.fill: parent

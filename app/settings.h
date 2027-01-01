@@ -34,6 +34,7 @@ class Settings : public QObject, public muse::async::Asyncable {
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(bool keyboardVisible READ isKeyboardVisible WRITE setKeyboardVisible NOTIFY keyboardVisibleChanged)
+    Q_PROPERTY(bool accuracyBoxVisible READ isAccuracyBoxVisible WRITE setAccuracyBoxVisible NOTIFY accuracyBoxVisibleChanged)
     Q_PROPERTY(QStringList recentFiles READ recentFiles NOTIFY recentFilesChanged)
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
     Q_PROPERTY(bool hasError READ hasError NOTIFY errorMessageChanged)
@@ -62,6 +63,8 @@ public:
     void setEngine(QQmlEngine *engine);
     bool isKeyboardVisible() const;
     void setKeyboardVisible(bool visible);
+    bool isAccuracyBoxVisible() const;
+    void setAccuracyBoxVisible(bool visible);
     const QStringList &recentFiles() const;
     const QString &errorMessage() const;
     bool hasError() const;
@@ -98,6 +101,7 @@ public Q_SLOTS:
 
 Q_SIGNALS:
     void keyboardVisibleChanged();
+    void accuracyBoxVisibleChanged();
     void recentFilesChanged();
     void errorMessageChanged();
     void settingsError(const QString &errorMessage);
@@ -131,6 +135,7 @@ private:
     QStringList m_recentFiles;
     bool m_isDownloading = false;
     bool m_keyboardVisible = true;
+    bool m_accuracyBoxVisible = true;
     bool m_restoring = false;
     bool m_intermediateSaves = false;
     bool m_darkModeEnabled = false;

@@ -205,6 +205,12 @@ Drawer {
                     checked: Settings.keyboardVisible
                     onToggled: Settings.keyboardVisible = checked
                 }
+                SwitchDelegate {
+                    Layout.fillWidth: true
+                    text: qsTr("Accuracy / Rating")
+                    checked: Settings.accuracyBoxVisible
+                    onToggled: Settings.accuracyBoxVisible = checked
+                }
                 ItemDelegate {
                     Layout.fillWidth: true
                     icon.name: "preferences-system-symbolic"

@@ -81,6 +81,13 @@ ApplicationWindow {
                 checked: Settings.keyboardVisible
                 onToggled: Settings.keyboardVisible = checked
             }
+            Action {
+                id: toggleAccuracyBoxAction
+                text: qsTr("&Accuracy / Rating")
+                checkable: true
+                checked: Settings.accuracyBoxVisible
+                onToggled: Settings.accuracyBoxVisible = checked
+            }
             MenuSeparator {
                 visible: Settings.uiSettingsSupported
             }
