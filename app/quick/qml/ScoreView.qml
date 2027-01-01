@@ -29,6 +29,7 @@ Item {
         practiceConductor: Conductor
         anchors.fill: scoreView
         focus: true
+        readOnly: true
 
         Component.onCompleted: {
             paintView.load()

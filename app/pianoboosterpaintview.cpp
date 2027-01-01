@@ -12,6 +12,7 @@ namespace PianoBooster {
 PianoBoosterPaintView::PianoBoosterPaintView(QQuickItem *parent)
     : mu::notation::NotationPaintView(parent)
 {
+    setReadonly(true);
     installEventFilter(this);
 }
 
