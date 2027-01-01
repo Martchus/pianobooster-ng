@@ -11,6 +11,12 @@ dropped. These places are nevertheless all about the rewritten version.
 This rewrite of PianoBooster is still work-in-progress. Basic practice with the
 features mentioned below already works. No builds are provided yet.
 
+The built-in synth requires the sound font from MuseScore (`MS Basic.sf3`) to be
+installed. This file is not included. It is located under standard locations and
+next to the executable. Under GNU/Linux, the package of MuseScore should provide
+it. Otherwise, you can
+[download the file from GitHub](https://github.com/Martchus/MuseScore/raw/refs/heads/pianobooster/share/sound/MS%20Basic.sf3).
+
 ## Features
 - Open MIDI, MuseScore, and MusicXML files.
 - Select which instrument/part to practice in multi-instrument scores.
