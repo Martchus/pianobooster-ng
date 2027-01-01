@@ -37,9 +37,26 @@ void PianoBoosterPaintView::setPracticeConductor(Conductor *conductor)
     update();
 }
 
+/*!
+ * \brief Zooms the view to page width.
+ * \details In single line mode, preserves the current score position instead of shifting to the origin.
+ */
 void PianoBoosterPaintView::zoomToPageWidth()
 {
-    if (inputController()) {
+    if (!inputController()) {
+        return;
+    }
+
+    if (m_conductor && m_conductor->viewMode() == Conductor::LineMode && width() > 0.0 && height() > 0.0) {
+        // preserve the current position when fitting width in single line mode
+        auto savedCenter = toLogical(muse::PointF(width() / 2.0, height() / 2.0));
+        inputController()->zoomToPageWidth();
+        if (m_conductor->hasScore() && m_conductor->currentChordLogicalRect().isValid()) {
+            centerOnLogicalPoint(m_conductor->currentChordLogicalRect().center());
+        } else {
+            centerOnLogicalPoint(savedCenter.toQPointF());
+        }
+    } else {
         inputController()->zoomToPageWidth();
     }
 }
